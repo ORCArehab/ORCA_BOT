@@ -1,0 +1,6 @@
+# Acceptance tests inherit the project lint config; compound assertions are intentional
+# (each scenario asserts a requirement as one readable statement).
+extend = "../../pyproject.toml"
+
+[lint]
+extend-ignore = ["PT018"]

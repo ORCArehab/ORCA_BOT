@@ -1,0 +1,89 @@
+{
+  "synthetic": true,
+  "description": "Ambiguous discussion with suggestions only; no confirmed decisions or owners.",
+  "meeting": {
+    "title": "Patient Experience Brainstorm",
+    "organizer_email": "alex.rivera@orcarehab.com",
+    "start": "2027-01-11T17:00:00+00:00",
+    "end": "2027-01-11T17:30:00+00:00",
+    "timezone": "America/Los_Angeles",
+    "attendees": [
+      {
+        "email": "alex.rivera@orcarehab.com",
+        "display_name": "Alex Rivera",
+        "organizer": true
+      },
+      {
+        "email": "jordan.lee@orcarehab.com",
+        "display_name": "Jordan Lee",
+        "organizer": false
+      },
+      {
+        "email": "priya.shah@orcarehab.com",
+        "display_name": "Priya Shah",
+        "organizer": false
+      },
+      {
+        "email": "orcabot@orcarehab.com",
+        "display_name": "ORCA AI",
+        "is_self": true
+      }
+    ]
+  },
+  "segments": [
+    {
+      "ref": "T0001",
+      "speaker": "Alex Rivera",
+      "text": "I wanted to open the floor for ideas on improving the waiting room experience.",
+      "start_time": "2027-01-11T17:00:20+00:00",
+      "end_time": "2027-01-11T17:00:38+00:00"
+    },
+    {
+      "ref": "T0002",
+      "speaker": "Jordan Lee",
+      "text": "Maybe we could add a check-in kiosk, but I'm not sure about the cost.",
+      "start_time": "2027-01-11T17:00:40+00:00",
+      "end_time": "2027-01-11T17:00:58+00:00"
+    },
+    {
+      "ref": "T0003",
+      "speaker": "Priya Shah",
+      "text": "What if we sent text reminders the day before appointments?",
+      "start_time": "2027-01-11T17:01:00+00:00",
+      "end_time": "2027-01-11T17:01:18+00:00"
+    },
+    {
+      "ref": "T0004",
+      "speaker": "Alex Rivera",
+      "text": "Those are both interesting. We haven't decided anything yet.",
+      "start_time": "2027-01-11T17:01:20+00:00",
+      "end_time": "2027-01-11T17:01:38+00:00"
+    },
+    {
+      "ref": "T0005",
+      "speaker": "Jordan Lee",
+      "text": "Perhaps someone should look into kiosk vendors at some point.",
+      "start_time": "2027-01-11T17:01:40+00:00",
+      "end_time": "2027-01-11T17:01:58+00:00"
+    },
+    {
+      "ref": "T0006",
+      "speaker": "Priya Shah",
+      "text": "It might also help to refresh the waiting room signage.",
+      "start_time": "2027-01-11T17:02:00+00:00",
+      "end_time": "2027-01-11T17:02:18+00:00"
+    },
+    {
+      "ref": "T0007",
+      "speaker": "Alex Rivera",
+      "text": "Let's think about these and revisit next month. Nothing is final today.",
+      "start_time": "2027-01-11T17:02:20+00:00",
+      "end_time": "2027-01-11T17:02:38+00:00"
+    }
+  ],
+  "expected": {
+    "decisions": 0,
+    "suggestions_min": 3,
+    "assigned_action_items": 0
+  }
+}

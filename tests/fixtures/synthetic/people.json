@@ -1,0 +1,17 @@
+{
+  "_comment": "SYNTHETIC people directory. Fictional names only; no real employees or patients.",
+  "people": [
+    {"email": "alex.rivera@orcarehab.com", "display_name": "Alex Rivera", "roles": ["EMPLOYEE", "ADMIN"], "department": "Operations"},
+    {"email": "jordan.lee@orcarehab.com", "display_name": "Jordan Lee", "roles": ["EMPLOYEE"], "department": "Operations"},
+    {"email": "sam.patel@orcarehab.com", "display_name": "Sam Patel", "roles": ["PROVIDER"], "department": "Therapy"},
+    {"email": "riley.chen@orcarehab.com", "display_name": "Riley Chen", "roles": ["SCRIBE"], "department": "Therapy"},
+    {"email": "morgan.diaz@orcarehab.com", "display_name": "Morgan Diaz", "roles": ["HR"], "department": "People"},
+    {"email": "taylor.brooks@orcarehab.com", "display_name": "Taylor Brooks", "roles": ["IT"], "department": "IT"},
+    {"email": "former.staff@orcarehab.com", "display_name": "Former Staff", "roles": ["EMPLOYEE"], "department": "Operations", "active": false}
+  ],
+  "externals": [
+    {"email": "pat.morgan@example.com", "display_name": "Pat Morgan"},
+    {"email": "casey.kim@example.com", "display_name": "Casey Kim"}
+  ],
+  "bot": {"email": "orcabot@orcarehab.com", "display_name": "ORCA AI"}
+}

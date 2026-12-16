@@ -1,0 +1,25 @@
+# Allowlist: the build context contains ONLY what the image needs. Everything else
+# (.venv, .localdb, .agent-logs, .env*, .git, tests, docs, terraform state, credentials)
+# is excluded by the first rule.
+*
+
+!pyproject.toml
+!README.md
+!app/
+!alembic.ini
+!migrations/
+
+# Re-exclude junk inside allowed directories.
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.DS_Store
+**/*.env
+**/.env*
+**/*.pem
+**/*.key
+**/*credentials*.json
+**/*client_secret*.json
+**/service-account*.json

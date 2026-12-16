@@ -1,0 +1,143 @@
+{
+  "_comment": "SYNTHETIC Google Calendar event instances as seen on the bot calendar (normalized CalendarEvent shape). All carry is_synthetic=true. Fictional people only.",
+  "events": {
+    "single": {
+      "event_id": "synth_single_001", "ical_uid": "synth_single_001@google.com",
+      "status": "confirmed", "summary": "Q1 Planning Sync",
+      "organizer_email": "alex.rivera@orcarehab.com", "creator_email": "alex.rivera@orcarehab.com",
+      "start": "2026-12-01T17:00:00Z", "end": "2026-12-01T17:30:00Z",
+      "attendees": [
+        {"email": "alex.rivera@orcarehab.com", "display_name": "Alex Rivera", "response_status": "accepted", "organizer": true},
+        {"email": "jordan.lee@orcarehab.com", "display_name": "Jordan Lee", "response_status": "accepted"},
+        {"email": "orcabot@orcarehab.com", "display_name": "ORCA AI", "response_status": "needsAction", "is_self": true},
+        {"email": "room-3a@resource.calendar.google.com", "display_name": "Room 3A", "response_status": "accepted", "resource": true}
+      ],
+      "meet_space_name": "spaces/SYNTHSINGLE01", "meeting_code": "syn-sing-001",
+      "meet_uri": "https://meet.google.com/syn-sing-001", "conference_id": "syn-sing-001",
+      "updated": "2026-11-20T10:00:00Z", "sequence": 0, "is_synthetic": true
+    },
+    "recurring_1": {
+      "event_id": "synth_rec_ops_20261207T170000Z", "ical_uid": "synth_rec_ops@google.com",
+      "recurring_event_id": "synth_rec_ops", "original_start_time": "2026-12-07T17:00:00Z",
+      "status": "confirmed", "summary": "Weekly Ops Standup",
+      "organizer_email": "jordan.lee@orcarehab.com",
+      "start": "2026-12-07T17:00:00Z", "end": "2026-12-07T17:15:00Z",
+      "attendees": [
+        {"email": "jordan.lee@orcarehab.com", "response_status": "accepted", "organizer": true},
+        {"email": "alex.rivera@orcarehab.com", "response_status": "accepted"},
+        {"email": "taylor.brooks@orcarehab.com", "response_status": "tentative"},
+        {"email": "orcabot@orcarehab.com", "response_status": "accepted", "is_self": true}
+      ],
+      "meet_space_name": "spaces/SYNTHOPS0001", "meeting_code": "syn-opsw-kly",
+      "meet_uri": "https://meet.google.com/syn-opsw-kly",
+      "updated": "2026-11-15T09:00:00Z", "sequence": 0, "is_synthetic": true
+    },
+    "recurring_2": {
+      "event_id": "synth_rec_ops_20261214T170000Z", "ical_uid": "synth_rec_ops@google.com",
+      "recurring_event_id": "synth_rec_ops", "original_start_time": "2026-12-14T17:00:00Z",
+      "status": "confirmed", "summary": "Weekly Ops Standup",
+      "organizer_email": "jordan.lee@orcarehab.com",
+      "start": "2026-12-14T17:00:00Z", "end": "2026-12-14T17:15:00Z",
+      "attendees": [
+        {"email": "jordan.lee@orcarehab.com", "response_status": "accepted", "organizer": true},
+        {"email": "alex.rivera@orcarehab.com", "response_status": "accepted"},
+        {"email": "orcabot@orcarehab.com", "response_status": "accepted", "is_self": true}
+      ],
+      "meet_space_name": "spaces/SYNTHOPS0001", "meeting_code": "syn-opsw-kly",
+      "meet_uri": "https://meet.google.com/syn-opsw-kly",
+      "updated": "2026-11-15T09:00:00Z", "sequence": 0, "is_synthetic": true
+    },
+    "recurring_3": {
+      "event_id": "synth_rec_ops_20261221T170000Z", "ical_uid": "synth_rec_ops@google.com",
+      "recurring_event_id": "synth_rec_ops", "original_start_time": "2026-12-21T17:00:00Z",
+      "status": "confirmed", "summary": "Weekly Ops Standup",
+      "organizer_email": "jordan.lee@orcarehab.com",
+      "start": "2026-12-21T17:00:00Z", "end": "2026-12-21T17:15:00Z",
+      "attendees": [
+        {"email": "jordan.lee@orcarehab.com", "response_status": "accepted", "organizer": true},
+        {"email": "orcabot@orcarehab.com", "response_status": "accepted", "is_self": true}
+      ],
+      "meet_space_name": "spaces/SYNTHOPS0001", "meeting_code": "syn-opsw-kly",
+      "meet_uri": "https://meet.google.com/syn-opsw-kly",
+      "updated": "2026-11-15T09:00:00Z", "sequence": 0, "is_synthetic": true
+    },
+    "rescheduled_before": {
+      "event_id": "synth_resched_001", "ical_uid": "synth_resched_001@google.com",
+      "status": "confirmed", "summary": "Vendor Contract Review",
+      "organizer_email": "alex.rivera@orcarehab.com",
+      "start": "2026-12-03T18:00:00Z", "end": "2026-12-03T19:00:00Z",
+      "attendees": [
+        {"email": "alex.rivera@orcarehab.com", "response_status": "accepted", "organizer": true},
+        {"email": "orcabot@orcarehab.com", "response_status": "needsAction", "is_self": true}
+      ],
+      "meet_space_name": "spaces/SYNTHRESCH01", "meeting_code": "syn-resc-hed",
+      "meet_uri": "https://meet.google.com/syn-resc-hed",
+      "updated": "2026-11-25T08:00:00Z", "sequence": 0, "is_synthetic": true
+    },
+    "rescheduled_after": {
+      "event_id": "synth_resched_001", "ical_uid": "synth_resched_001@google.com",
+      "status": "confirmed", "summary": "Vendor Contract Review (moved)",
+      "organizer_email": "alex.rivera@orcarehab.com",
+      "start": "2026-12-04T21:00:00Z", "end": "2026-12-04T22:00:00Z",
+      "attendees": [
+        {"email": "alex.rivera@orcarehab.com", "response_status": "accepted", "organizer": true},
+        {"email": "sam.patel@orcarehab.com", "response_status": "needsAction"},
+        {"email": "orcabot@orcarehab.com", "response_status": "accepted", "is_self": true}
+      ],
+      "meet_space_name": "spaces/SYNTHRESCH01", "meeting_code": "syn-resc-hed",
+      "meet_uri": "https://meet.google.com/syn-resc-hed",
+      "updated": "2026-11-28T12:30:00Z", "sequence": 1, "is_synthetic": true
+    },
+    "cancelled": {
+      "event_id": "synth_cancel_001", "ical_uid": "synth_cancel_001@google.com",
+      "status": "cancelled", "summary": "Budget Pre-read (cancelled)",
+      "organizer_email": "alex.rivera@orcarehab.com",
+      "start": "2026-12-05T16:00:00Z", "end": "2026-12-05T16:30:00Z",
+      "attendees": [
+        {"email": "alex.rivera@orcarehab.com", "response_status": "accepted", "organizer": true},
+        {"email": "orcabot@orcarehab.com", "response_status": "accepted", "is_self": true}
+      ],
+      "meet_space_name": "spaces/SYNTHCANCEL1", "meeting_code": "syn-canc-eld",
+      "updated": "2026-12-02T07:00:00Z", "sequence": 2, "is_synthetic": true
+    },
+    "external_organizer": {
+      "event_id": "synth_extorg_001", "ical_uid": "synth_extorg_001@example.com",
+      "status": "confirmed", "summary": "Partner Intro Call",
+      "organizer_email": "pat.morgan@example.com",
+      "start": "2026-12-08T20:00:00Z", "end": "2026-12-08T20:30:00Z",
+      "attendees": [
+        {"email": "pat.morgan@example.com", "display_name": "Pat Morgan", "response_status": "accepted", "organizer": true},
+        {"email": "alex.rivera@orcarehab.com", "response_status": "accepted"},
+        {"email": "orcabot@orcarehab.com", "response_status": "needsAction", "is_self": true}
+      ],
+      "meet_space_name": "spaces/SYNTHEXTORG1", "meeting_code": "syn-exto-rgz",
+      "updated": "2026-12-01T11:00:00Z", "sequence": 0, "is_synthetic": true
+    },
+    "external_participant": {
+      "event_id": "synth_extpart_001", "ical_uid": "synth_extpart_001@google.com",
+      "status": "confirmed", "summary": "Software Demo with Vendor",
+      "organizer_email": "taylor.brooks@orcarehab.com",
+      "start": "2026-12-09T19:00:00Z", "end": "2026-12-09T19:45:00Z",
+      "attendees": [
+        {"email": "taylor.brooks@orcarehab.com", "response_status": "accepted", "organizer": true},
+        {"email": "casey.kim@example.com", "display_name": "Casey Kim", "response_status": "accepted"},
+        {"email": "orcabot@orcarehab.com", "response_status": "accepted", "is_self": true}
+      ],
+      "meet_space_name": "spaces/SYNTHEXTPAR1", "meeting_code": "syn-extp-art",
+      "updated": "2026-12-01T13:00:00Z", "sequence": 0, "is_synthetic": true
+    },
+    "hr_sensitive": {
+      "event_id": "synth_hr_001", "ical_uid": "synth_hr_001@google.com",
+      "status": "confirmed", "summary": "HR - Performance Review Follow-up",
+      "organizer_email": "morgan.diaz@orcarehab.com",
+      "start": "2026-12-10T22:00:00Z", "end": "2026-12-10T22:30:00Z",
+      "attendees": [
+        {"email": "morgan.diaz@orcarehab.com", "response_status": "accepted", "organizer": true},
+        {"email": "jordan.lee@orcarehab.com", "response_status": "accepted"},
+        {"email": "orcabot@orcarehab.com", "response_status": "needsAction", "is_self": true}
+      ],
+      "meet_space_name": "spaces/SYNTHHR00001", "meeting_code": "syn-hrfo-llw",
+      "updated": "2026-12-02T15:00:00Z", "sequence": 0, "is_synthetic": true
+    }
+  }
+}

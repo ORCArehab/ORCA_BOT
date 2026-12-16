@@ -1,0 +1,83 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "orca-ai"
+version = "0.1.0"
+description = "ORCA AI — internal enterprise AI assistant for ORCA Rehab (Phase 1: meeting intelligence)"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "Proprietary" }
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.32",
+  "pydantic>=2.9",
+  "pydantic-settings>=2.6",
+  "sqlalchemy[asyncio]>=2.0.36",
+  "asyncpg>=0.30",
+  "alembic>=1.14",
+  "httpx>=0.28",
+  "google-auth>=2.36",
+  "google-cloud-secret-manager>=2.21",
+  "google-cloud-tasks>=2.17",
+  "jinja2>=3.1",
+  "requests>=2.32",  # google-auth transport for ADC token refresh (Chat app identity)
+  "tzdata>=2024.1",  # IANA zones on slim images
+]
+
+[project.optional-dependencies]
+# AI provider SDKs are optional: install only the provider(s) approved for an environment.
+openai = ["openai>=1.55"]
+anthropic = ["anthropic>=0.40"]
+vertex = ["google-genai>=1.0"]
+all-providers = ["openai>=1.55", "anthropic>=0.40", "google-genai>=1.0"]
+dev = [
+  "pytest>=8.3",
+  "pytest-asyncio>=0.24",
+  "pytest-cov>=6.0",
+  "respx>=0.21",
+  "ruff>=0.8",
+  "mypy>=1.13",
+  "psycopg2-binary>=2.9",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = [".venv", ".localdb", "migrations/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC", "RUF", "SIM", "PT"]
+ignore = [
+  "S101",   # assert is fine in tests
+  "RUF001", "RUF002", "RUF003", # unicode dashes in prose/templates are intentional
+  "B008",   # FastAPI Depends() in defaults
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106", "S108", "S311", "PT011"]
+"scripts/**" = ["S603", "S607"]
+"app/core/config.py" = ["S105"]  # Secret Manager resource NAMES, not secret values
+
+[tool.mypy]
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+strict = true
+warn_unused_ignores = true
+ignore_missing_imports = true
+exclude = ["^migrations/", "^tests/", "^\\.venv/", "^\\.localdb/"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+  "integration: requires local PostgreSQL (TEST_DATABASE_URL)",
+  "acceptance: end-to-end simulated Google Workspace scenarios",
+]
+filterwarnings = ["ignore::DeprecationWarning:google.*"]

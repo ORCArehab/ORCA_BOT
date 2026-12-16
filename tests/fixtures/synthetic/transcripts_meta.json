@@ -1,0 +1,15 @@
+{
+  "_comment": "SYNTHETIC Meet conference records / transcript references (metadata only, no real content). Keys match calendar_events.json.",
+  "conference_records": {
+    "single": {"name": "conferenceRecords/synth-cr-single", "space_name": "spaces/SYNTHSINGLE01", "start_time": "2026-12-01T17:02:00Z", "end_time": "2026-12-01T17:29:00Z"},
+    "recurring_1": {"name": "conferenceRecords/synth-cr-ops-1", "space_name": "spaces/SYNTHOPS0001", "start_time": "2026-12-07T17:01:00Z", "end_time": "2026-12-07T17:14:00Z"},
+    "recurring_2": {"name": "conferenceRecords/synth-cr-ops-2", "space_name": "spaces/SYNTHOPS0001", "start_time": "2026-12-14T16:58:00Z", "end_time": "2026-12-14T17:16:00Z"},
+    "recurring_3": {"name": "conferenceRecords/synth-cr-ops-3", "space_name": "spaces/SYNTHOPS0001", "start_time": "2026-12-21T17:05:00Z", "end_time": "2026-12-21T17:12:00Z"}
+  },
+  "transcripts": {
+    "single": {"source": "MEET_API", "conference_record_name": "conferenceRecords/synth-cr-single", "transcript_name": "conferenceRecords/synth-cr-single/transcripts/t1", "state": "FILE_GENERATED", "docs_document_id": "synth-doc-single", "export_uri": "https://docs.google.com/document/d/synth-doc-single", "start_time": "2026-12-01T17:02:30Z", "end_time": "2026-12-01T17:29:00Z", "segment_count": 6},
+    "recurring_1": {"source": "MEET_API", "conference_record_name": "conferenceRecords/synth-cr-ops-1", "transcript_name": "conferenceRecords/synth-cr-ops-1/transcripts/t1", "state": "FILE_GENERATED", "segment_count": 4},
+    "recurring_2": {"source": "DOCS_ATTACHMENT", "conference_record_name": "conferenceRecords/synth-cr-ops-2", "docs_document_id": "synth-doc-ops-2", "export_uri": "https://docs.google.com/document/d/synth-doc-ops-2", "state": "FILE_GENERATED", "segment_count": 4}
+  },
+  "no_transcript": ["recurring_3", "hr_sensitive"]
+}

@@ -1,0 +1,31 @@
+{#- Organizer-only system notice (HTML, autoescaped). Branding values are PLACEHOLDERS. -#}
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ subject }}</title></head>
+<body style="margin:0;padding:0;background:{{ brand.background }};font-family:Arial,Helvetica,sans-serif;color:#1d2733;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:6px;">
+  <tr><td style="background:{{ brand.primary }};padding:16px 24px;border-radius:6px 6px 0 0;color:#ffffff;font-size:17px;font-weight:bold;">{{ brand.name }}</td></tr>
+  <tr><td style="padding:20px 24px;font-size:14px;line-height:1.5;">
+    <p style="margin-top:0;"><strong>{{ title }}</strong><br><span style="color:{{ brand.muted }};">{{ when }}</span></p>
+    {% if kind == "NO_TRANSCRIPT" %}
+    <p>{{ brand.name }} was invited to this meeting but no Google Meet transcript became available, so no meeting recap was produced.</p>
+    <p><strong>Transcription must be turned on for {{ brand.name }} to produce a recap.</strong> Inviting {{ brand.name }} does not turn it on. Next time, you can:</p>
+    <ul>
+      <li>During the meeting in Google Meet: open <em>Activities</em> (or <em>Meeting tools</em>) &rarr; <em>Transcripts</em> &rarr; <em>Start transcription</em>; or</li>
+      <li>Before the meeting in Google Calendar: open the event &rarr; <em>Video call options</em> (gear icon) &rarr; <em>Meeting records</em> &rarr; enable <em>Transcribe the meeting</em> (automatic transcription, where your Workspace edition and admin settings allow it).</li>
+    </ul>
+    <p>If transcription options are unavailable, contact IT — transcription may be disabled for your account.</p>
+    {% elif kind == "TRANSCRIPT_ACCESS_DENIED" %}
+    <p>A transcript exists for this meeting, but {{ brand.name }} was not permitted to read it, so no recap was produced.</p>
+    <p>This usually happens when the transcript was saved in a location {{ brand.name }} cannot access, or when the meeting was not organized inside {{ brand.org_name }}. No transcript content was accessed. Contact IT if you expected a recap.</p>
+    {% else %}
+    <p>{{ brand.name }} could not produce a recap for this meeting because of a processing error. The ORCA AI team has been notified through system monitoring. No recap has been sent to other participants.</p>
+    {% endif %}
+  </td></tr>
+  <tr><td style="padding:14px 24px;background:{{ brand.background }};font-size:12px;color:{{ brand.muted }};border-radius:0 0 6px 6px;">
+    This is an automated notice sent only to the meeting organizer. Confidential — intended only for {{ brand.org_name }} personnel.
+  </td></tr>
+</table></td></tr></table>
+</body>
+</html>

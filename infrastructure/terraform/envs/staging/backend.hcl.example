@@ -1,0 +1,5 @@
+# Copy to backend.hcl (git-ignored) and run: terraform init -backend-config=backend.hcl
+# The state bucket must exist beforehand (versioning + uniform access, restricted IAM);
+# it is created by a project owner, not by this configuration.
+bucket = "REPLACE_WITH_STATE_BUCKET"
+prefix = "orca-ai/staging"

@@ -1,0 +1,145 @@
+{#- ORCA AI meeting recap (HTML). Autoescape is ON: every {{ }} value is HTML-escaped.
+    Branding values in v.brand are PLACEHOLDERS — replace with approved ORCA Rehab assets.
+    Never use |safe on anything derived from AI output. -#}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ v.subject }}</title>
+</head>
+<body style="margin:0;padding:0;background:{{ v.brand.background }};font-family:Arial,Helvetica,sans-serif;color:#1d2733;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{{ v.brand.background }};">
+<tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="640" cellpadding="0" cellspacing="0" style="max-width:640px;width:100%;background:#ffffff;border-radius:6px;">
+  <tr><td style="background:{{ v.brand.primary }};padding:18px 24px;border-radius:6px 6px 0 0;">
+    {% if v.brand.logo_url %}<img src="{{ v.brand.logo_url }}" alt="{{ v.brand.name }}" height="28" style="vertical-align:middle;">{% endif %}
+    <span style="color:#ffffff;font-size:18px;font-weight:bold;">{{ v.brand.name }}</span>
+    <span style="color:#dbe7f3;font-size:14px;">&nbsp;|&nbsp;Meeting Recap</span>
+  </td></tr>
+  <tr><td style="padding:20px 24px 4px 24px;">
+    <h1 style="margin:0;font-size:20px;color:{{ v.brand.primary }};">{{ v.title }}</h1>
+    <p style="margin:6px 0 0 0;font-size:13px;color:{{ v.brand.muted }};">{{ v.when }}</p>
+  </td></tr>
+
+  <tr><td style="padding:12px 24px;" data-section="1">
+    <h2 style="font-size:16px;color:{{ v.brand.primary }};border-bottom:1px solid #e3e8ee;padding-bottom:4px;">1. Meeting information</h2>
+    <table role="presentation" cellpadding="0" cellspacing="0" style="font-size:14px;">
+      <tr><td style="padding:2px 12px 2px 0;color:{{ v.brand.muted }};">Meeting</td><td>{{ v.title }}</td></tr>
+      <tr><td style="padding:2px 12px 2px 0;color:{{ v.brand.muted }};">When</td><td>{{ v.when }}</td></tr>
+      <tr><td style="padding:2px 12px 2px 0;color:{{ v.brand.muted }};">Organizer</td><td>{{ v.organizer }}</td></tr>
+      {% if v.attendees %}
+      <tr><td style="padding:2px 12px 2px 0;color:{{ v.brand.muted }};vertical-align:top;">Invited</td><td>{{ v.attendees | join(", ") }}{% if v.attendee_overflow %} and {{ v.attendee_overflow }} more{% endif %}</td></tr>
+      {% endif %}
+      {% if v.purpose %}
+      <tr><td style="padding:2px 12px 2px 0;color:{{ v.brand.muted }};vertical-align:top;">Purpose</td><td>{{ v.purpose }}</td></tr>
+      {% endif %}
+    </table>
+  </td></tr>
+
+  <tr><td style="padding:12px 24px;" data-section="2">
+    <h2 style="font-size:16px;color:{{ v.brand.primary }};border-bottom:1px solid #e3e8ee;padding-bottom:4px;">2. Executive summary</h2>
+    {% for para in v.executive_summary.split("\n\n") if para %}
+    <p style="font-size:14px;line-height:1.5;margin:6px 0;">{{ para }}</p>
+    {% else %}
+    <p style="font-size:14px;color:{{ v.brand.muted }};">No summary available.</p>
+    {% endfor %}
+  </td></tr>
+
+  <tr><td style="padding:12px 24px;" data-section="3">
+    <h2 style="font-size:16px;color:{{ v.brand.primary }};border-bottom:1px solid #e3e8ee;padding-bottom:4px;">3. Key discussion points</h2>
+    {% if v.topics %}
+    <ul style="font-size:14px;line-height:1.5;padding-left:20px;">
+      {% for t in v.topics %}<li><strong>{{ t.title }}</strong>{% if t.summary %} — {{ t.summary }}{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% else %}<p style="font-size:14px;color:{{ v.brand.muted }};">None recorded.</p>{% endif %}
+  </td></tr>
+
+  <tr><td style="padding:12px 24px;" data-section="4">
+    <h2 style="font-size:16px;color:{{ v.brand.primary }};border-bottom:1px solid #e3e8ee;padding-bottom:4px;">4. Confirmed decisions</h2>
+    {% if v.decisions %}
+    <ul style="font-size:14px;line-height:1.5;padding-left:20px;">
+      {% for d in v.decisions %}<li>{{ d.description }}{% if d.inferred %} <em style="color:{{ v.brand.muted }};">(inferred — please verify)</em>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% else %}<p style="font-size:14px;color:{{ v.brand.muted }};">No decisions were confirmed.</p>{% endif %}
+    {% if v.suggestions %}
+    <p style="font-size:13px;color:{{ v.brand.muted }};margin:8px 0 2px 0;">Raised but not confirmed as decisions:</p>
+    <ul style="font-size:13px;color:{{ v.brand.muted }};padding-left:20px;">
+      {% for x in v.suggestions %}<li>{{ x }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </td></tr>
+
+  <tr><td style="padding:12px 24px;" data-section="5">
+    <h2 style="font-size:16px;color:{{ v.brand.primary }};border-bottom:1px solid #e3e8ee;padding-bottom:4px;">5. Action items</h2>
+    {% if v.action_items %}
+    <table role="presentation" width="100%" cellpadding="6" cellspacing="0" style="font-size:13px;border-collapse:collapse;">
+      <tr style="background:{{ v.brand.background }};text-align:left;">
+        <th style="border:1px solid #e3e8ee;">#</th><th style="border:1px solid #e3e8ee;">Action</th>
+        <th style="border:1px solid #e3e8ee;">Owner</th><th style="border:1px solid #e3e8ee;">Due</th>
+      </tr>
+      {% for a in v.action_items %}
+      <tr>
+        <td style="border:1px solid #e3e8ee;vertical-align:top;">{{ loop.index }}</td>
+        <td style="border:1px solid #e3e8ee;vertical-align:top;">{{ a.description }}</td>
+        <td style="border:1px solid #e3e8ee;vertical-align:top;">{{ a.owner }}{% if a.flagged %} <em style="color:{{ v.brand.muted }};">(verify)</em>{% endif %}</td>
+        <td style="border:1px solid #e3e8ee;vertical-align:top;">{{ a.due or "—" }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}<p style="font-size:14px;color:{{ v.brand.muted }};">No action items were identified.</p>{% endif %}
+  </td></tr>
+
+  <tr><td style="padding:12px 24px;" data-section="6">
+    <h2 style="font-size:16px;color:{{ v.brand.primary }};border-bottom:1px solid #e3e8ee;padding-bottom:4px;">6. Assigned individuals</h2>
+    {% if v.assignees %}
+    <ul style="font-size:14px;padding-left:20px;">{% for p in v.assignees %}<li>{{ p }}</li>{% endfor %}</ul>
+    {% else %}<p style="font-size:14px;color:{{ v.brand.muted }};">No owners were explicitly identified.</p>{% endif %}
+  </td></tr>
+
+  <tr><td style="padding:12px 24px;" data-section="7">
+    <h2 style="font-size:16px;color:{{ v.brand.primary }};border-bottom:1px solid #e3e8ee;padding-bottom:4px;">7. Deadlines</h2>
+    {% if v.deadlines %}
+    <ul style="font-size:14px;padding-left:20px;">{% for a in v.deadlines %}<li><strong>{{ a.due }}</strong> — {{ a.description }}</li>{% endfor %}</ul>
+    {% else %}<p style="font-size:14px;color:{{ v.brand.muted }};">No deadlines were explicitly established.</p>{% endif %}
+  </td></tr>
+
+  <tr><td style="padding:12px 24px;" data-section="8">
+    <h2 style="font-size:16px;color:{{ v.brand.primary }};border-bottom:1px solid #e3e8ee;padding-bottom:4px;">8. Outstanding questions</h2>
+    {% if v.questions %}
+    <ul style="font-size:14px;padding-left:20px;">{% for q in v.questions %}<li>{{ q }}</li>{% endfor %}</ul>
+    {% else %}<p style="font-size:14px;color:{{ v.brand.muted }};">None recorded.</p>{% endif %}
+  </td></tr>
+
+  <tr><td style="padding:12px 24px;" data-section="9">
+    <h2 style="font-size:16px;color:{{ v.brand.primary }};border-bottom:1px solid #e3e8ee;padding-bottom:4px;">9. Follow-up recommendations</h2>
+    {% if v.follow_ups %}
+    <ul style="font-size:14px;padding-left:20px;">{% for f in v.follow_ups %}<li>{{ f }}</li>{% endfor %}</ul>
+    {% else %}<p style="font-size:14px;color:{{ v.brand.muted }};">None.</p>{% endif %}
+  </td></tr>
+
+  {% if v.transcript_url %}
+  <tr><td style="padding:12px 24px;" data-section="10">
+    <h2 style="font-size:16px;color:{{ v.brand.primary }};border-bottom:1px solid #e3e8ee;padding-bottom:4px;">10. Transcript</h2>
+    <p style="font-size:14px;"><a href="{{ v.transcript_url }}" style="color:{{ v.brand.accent }};">Open the meeting transcript</a> (access is controlled by Google Workspace permissions).</p>
+  </td></tr>
+  {% endif %}
+
+  {% if v.recap_url %}
+  <tr><td style="padding:4px 24px 12px 24px;">
+    <p style="font-size:13px;"><a href="{{ v.recap_url }}" style="color:{{ v.brand.accent }};">View this recap in ORCA AI</a></p>
+  </td></tr>
+  {% endif %}
+
+  <tr><td style="padding:16px 24px;background:{{ v.brand.background }};border-radius:0 0 6px 6px;font-size:12px;color:{{ v.brand.muted }};line-height:1.5;" data-section="footer">
+    <p style="margin:0 0 8px 0;"><strong>AI-generated content.</strong> This recap was produced automatically by {{ v.brand.name }} from the meeting transcript and may contain errors or omissions. Please review it before relying on it, and confirm decisions, owners and deadlines with the people involved.</p>
+    <p style="margin:0;"><strong>Confidential.</strong> This message is intended only for authorized {{ v.brand.org_name }} meeting participants. Do not forward it outside {{ v.brand.org_name }}. If you received it in error, please notify the sender and delete it.</p>
+  </td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>

@@ -1,0 +1,136 @@
+{
+  "synthetic": true,
+  "description": "Normal staff meeting with clear decisions, owners and explicit dates.",
+  "meeting": {
+    "title": "Weekly Clinic Operations Staff Meeting",
+    "organizer_email": "alex.rivera@orcarehab.com",
+    "start": "2027-01-11T17:00:00+00:00",
+    "end": "2027-01-11T17:30:00+00:00",
+    "timezone": "America/Los_Angeles",
+    "attendees": [
+      {
+        "email": "alex.rivera@orcarehab.com",
+        "display_name": "Alex Rivera",
+        "organizer": true
+      },
+      {
+        "email": "jordan.lee@orcarehab.com",
+        "display_name": "Jordan Lee",
+        "organizer": false
+      },
+      {
+        "email": "priya.shah@orcarehab.com",
+        "display_name": "Priya Shah",
+        "organizer": false
+      },
+      {
+        "email": "sam.okafor@orcarehab.com",
+        "display_name": "Sam Okafor",
+        "organizer": false
+      },
+      {
+        "email": "orcabot@orcarehab.com",
+        "display_name": "ORCA AI",
+        "is_self": true
+      }
+    ]
+  },
+  "segments": [
+    {
+      "ref": "T0001",
+      "speaker": "Alex Rivera",
+      "text": "Good morning everyone, let's get started with the weekly operations review.",
+      "start_time": "2027-01-11T17:00:20+00:00",
+      "end_time": "2027-01-11T17:00:38+00:00"
+    },
+    {
+      "ref": "T0002",
+      "speaker": "Jordan Lee",
+      "text": "The new scheduling template has been live for two weeks and no-shows are down slightly.",
+      "start_time": "2027-01-11T17:00:40+00:00",
+      "end_time": "2027-01-11T17:00:58+00:00"
+    },
+    {
+      "ref": "T0003",
+      "speaker": "Priya Shah",
+      "text": "Front desk staff still find the template confusing for recurring visits.",
+      "start_time": "2027-01-11T17:01:00+00:00",
+      "end_time": "2027-01-11T17:01:18+00:00"
+    },
+    {
+      "ref": "T0004",
+      "speaker": "Alex Rivera",
+      "text": "After discussing it, we agreed to keep the new scheduling template and add a one-page guide for the front desk.",
+      "start_time": "2027-01-11T17:01:20+00:00",
+      "end_time": "2027-01-11T17:01:38+00:00"
+    },
+    {
+      "ref": "T0005",
+      "speaker": "Priya Shah",
+      "text": "I'll write the one-page front desk guide by January 15, 2027.",
+      "start_time": "2027-01-11T17:01:40+00:00",
+      "end_time": "2027-01-11T17:01:58+00:00"
+    },
+    {
+      "ref": "T0006",
+      "speaker": "Sam Okafor",
+      "text": "On supplies, the resistance band order is late again from the current vendor.",
+      "start_time": "2027-01-11T17:02:00+00:00",
+      "end_time": "2027-01-11T17:02:18+00:00"
+    },
+    {
+      "ref": "T0007",
+      "speaker": "Jordan Lee",
+      "text": "We decided to switch the resistance band order to the backup vendor starting next month.",
+      "start_time": "2027-01-11T17:02:20+00:00",
+      "end_time": "2027-01-11T17:02:38+00:00"
+    },
+    {
+      "ref": "T0008",
+      "speaker": "Sam Okafor",
+      "text": "I will place the first order with the backup vendor by 2027-01-20.",
+      "start_time": "2027-01-11T17:02:40+00:00",
+      "end_time": "2027-01-11T17:02:58+00:00"
+    },
+    {
+      "ref": "T0009",
+      "speaker": "Alex Rivera",
+      "text": "Jordan, can you update the staff training calendar before the next meeting?",
+      "start_time": "2027-01-11T17:03:00+00:00",
+      "end_time": "2027-01-11T17:03:18+00:00"
+    },
+    {
+      "ref": "T0010",
+      "speaker": "Jordan Lee",
+      "text": "Yes, I can do that.",
+      "start_time": "2027-01-11T17:03:20+00:00",
+      "end_time": "2027-01-11T17:03:38+00:00"
+    },
+    {
+      "ref": "T0011",
+      "speaker": "Priya Shah",
+      "text": "Should we also revisit the parking reimbursement policy at some point?",
+      "start_time": "2027-01-11T17:03:40+00:00",
+      "end_time": "2027-01-11T17:03:58+00:00"
+    },
+    {
+      "ref": "T0012",
+      "speaker": "Alex Rivera",
+      "text": "Let's keep that for a future meeting. Thanks everyone.",
+      "start_time": "2027-01-11T17:04:00+00:00",
+      "end_time": "2027-01-11T17:04:18+00:00"
+    }
+  ],
+  "expected": {
+    "decisions_min": 2,
+    "action_item_owners": [
+      "Priya Shah",
+      "Sam Okafor",
+      "Jordan"
+    ],
+    "explicit_due_dates": [
+      "2027-01-15",
+      "2027-01-20"
+    ]
+  }
+}

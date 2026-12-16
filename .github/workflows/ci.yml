@@ -1,0 +1,143 @@
+# ORCA AI — continuous integration. Runs on pull requests and pushes to main.
+# No cloud credentials are available to this workflow; nothing is pushed or deployed.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.13"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  # Tests always run in MOCK mode; unmocked network hosts must fail (respx).
+  ORCA_ENVIRONMENT: test
+  ORCA_MODE: MOCK
+  ORCA_DELIVERY_ENABLED: "false"
+  ORCA_AI_PROVIDER: mock
+
+jobs:
+  lint-typecheck-unit:
+    name: lint · mypy · unit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install
+        run: pip install -e ".[dev,all-providers]"
+      - name: ruff
+        run: ruff check .
+      - name: mypy
+        run: mypy app
+      - name: Unit + security tests (no DB, no network)
+        run: |
+          dirs=""
+          for d in tests/unit tests/security; do [ -d "$d" ] && dirs="$dirs $d"; done
+          pytest $dirs -q
+
+  integration-acceptance:
+    name: integration · acceptance (postgres:16)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: orca_dev
+          POSTGRES_DB: orca_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U orca_dev -d orca_test"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql+asyncpg://orca_dev@127.0.0.1:5432/orca_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install
+        run: pip install -e ".[dev,all-providers]"
+      - name: Migrations apply cleanly (upgrade → downgrade base → upgrade)
+        env:
+          ORCA_DATABASE_URL: postgresql+asyncpg://orca_dev@127.0.0.1:5432/orca_test
+        run: |
+          alembic upgrade head
+          alembic downgrade base
+          alembic upgrade head
+          alembic downgrade base
+      - name: Integration tests
+        run: |
+          if [ -d tests/integration ]; then pytest tests/integration -q; else echo "no integration tests"; fi
+      - name: Acceptance tests
+        run: |
+          if [ -d tests/acceptance ]; then pytest tests/acceptance -q; else echo "no acceptance tests"; fi
+
+  docker:
+    name: docker build (no push) + smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: docker build --build-arg AI_EXTRAS=openai -t orca-ai:ci .
+      - name: Image runs as non-root
+        run: test "$(docker run --rm --entrypoint id orca-ai:ci -u)" = "10001"
+      - name: Smoke /healthz (MOCK, no DB reachable — liveness must not need the DB)
+        run: |
+          docker run -d --name orca-smoke -p 127.0.0.1:18080:8080 -e PORT=8080 \
+            -e ORCA_ENVIRONMENT=local -e ORCA_MODE=MOCK \
+            -e ORCA_DATABASE_URL=postgresql+asyncpg://nobody@127.0.0.1:1/none orca-ai:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18080/healthz; then echo; exit 0; fi
+            sleep 1
+          done
+          docker logs orca-smoke
+          exit 1
+      - name: Cleanup
+        if: always()
+        run: docker rm -f orca-smoke || true
+
+  terraform:
+    name: terraform fmt · validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.17.3"
+          terraform_wrapper: false
+      - name: fmt
+        run: terraform fmt -check -recursive infrastructure/terraform
+      - name: validate (no backend, no credentials)
+        run: |
+          for d in infrastructure/terraform/envs/staging infrastructure/terraform/envs/production; do
+            terraform -chdir="$d" init -backend=false -input=false
+            terraform -chdir="$d" validate
+          done

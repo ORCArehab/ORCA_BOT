@@ -1,0 +1,32 @@
+{{ brand.name }}
+
+{{ title }}
+{{ when }}
+
+{% if kind == "NO_TRANSCRIPT" %}
+{{ brand.name }} was invited to this meeting but no Google Meet transcript became available,
+so no meeting recap was produced.
+
+Transcription must be turned on for {{ brand.name }} to produce a recap. Inviting {{ brand.name }}
+does not turn it on. Next time, you can:
+- During the meeting in Google Meet: Activities (or Meeting tools) > Transcripts >
+  Start transcription; or
+- Before the meeting in Google Calendar: open the event > Video call options (gear icon) >
+  Meeting records > enable "Transcribe the meeting" (automatic transcription, where your
+  Workspace edition and admin settings allow it).
+If transcription options are unavailable, contact IT - transcription may be disabled for
+your account.
+{% elif kind == "TRANSCRIPT_ACCESS_DENIED" %}
+A transcript exists for this meeting, but {{ brand.name }} was not permitted to read it, so no
+recap was produced. This usually happens when the transcript was saved in a location
+{{ brand.name }} cannot access, or when the meeting was not organized inside {{ brand.org_name }}.
+No transcript content was accessed. Contact IT if you expected a recap.
+{% else %}
+{{ brand.name }} could not produce a recap for this meeting because of a processing error. The
+ORCA AI team has been notified through system monitoring. No recap has been sent to other
+participants.
+{% endif %}
+
+--
+This is an automated notice sent only to the meeting organizer.
+Confidential - intended only for {{ brand.org_name }} personnel.

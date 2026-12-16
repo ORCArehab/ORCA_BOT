@@ -1,0 +1,31 @@
+# Copy to production.tfvars (git-ignored: *.tfvars). NO SECRET VALUES — only names/ids/flags.
+project_id               = "REPLACE_WITH_PRODUCTION_PROJECT_ID"
+region                   = "us-central1"
+mode                     = "PILOT" # PRODUCTION only after sign-off (requires production_enabled)
+production_enabled       = false
+cloudsql_connection_name = "REPLACE_PROJECT:us-central1:REPLACE_EXISTING_INSTANCE"
+database_name            = "orca_ai"
+create_database          = false
+
+github_repository = "REPLACE_OWNER/REPLACE_REPO"
+
+ai_key_secrets   = [] # only providers with a signed BAA/contract (docs/AI_PROVIDERS.md)
+enable_vertex_ai = false
+
+app_env = {
+  ORCA_AI_PROVIDER               = "mock"
+  ORCA_AI_MODEL                  = "mock-deterministic-v1"
+  ORCA_AI_PROVIDER_ALLOWLIST     = "mock"
+  ORCA_DELIVERY_ENABLED          = "false"
+  ORCA_REQUIRE_MANUAL_APPROVAL   = "true"
+  ORCA_RECIPIENT_POLICY          = "ORGANIZER_ONLY"
+  ORCA_TRANSCRIPT_PERSISTENCE    = "REFERENCE_ONLY"
+  ORCA_PILOT_ORGANIZER_ALLOWLIST = "alex.rivera@orcarehab.com"
+}
+
+min_instances         = 0
+max_instances         = 3
+scheduler_paused      = true
+alerts_enabled        = true
+notification_channels = [] # REPLACE with projects/PROJECT/notificationChannels/ID
+enable_uptime_check   = true

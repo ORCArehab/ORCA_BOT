@@ -1,0 +1,98 @@
+{#- Plain-text alternative. Values are pre-sanitised (control chars stripped, URLs defanged). -#}
+{{ v.brand.name }} | Meeting Recap
+{{ v.title }}
+{{ v.when }}
+
+1. MEETING INFORMATION
+Meeting:   {{ v.title }}
+When:      {{ v.when }}
+Organizer: {{ v.organizer }}
+{% if v.attendees %}
+Invited:   {{ v.attendees | join(", ") }}{% if v.attendee_overflow %} and {{ v.attendee_overflow }} more{% endif %}
+
+{% endif %}
+{% if v.purpose %}
+Purpose:   {{ v.purpose }}
+{% endif %}
+
+2. EXECUTIVE SUMMARY
+{{ v.executive_summary or "No summary available." }}
+
+3. KEY DISCUSSION POINTS
+{% for t in v.topics %}
+- {{ t.title }}{% if t.summary %}: {{ t.summary }}{% endif %}
+
+{% else %}
+None recorded.
+{% endfor %}
+
+4. CONFIRMED DECISIONS
+{% for d in v.decisions %}
+- {{ d.description }}{% if d.inferred %} (inferred - please verify){% endif %}
+
+{% else %}
+No decisions were confirmed.
+{% endfor %}
+{% if v.suggestions %}
+Raised but not confirmed as decisions:
+{% for x in v.suggestions %}
+- {{ x }}
+{% endfor %}
+{% endif %}
+
+5. ACTION ITEMS
+{% for a in v.action_items %}
+{{ loop.index }}. {{ a.description }}
+   Owner: {{ a.owner }}{% if a.flagged %} (verify){% endif %}
+
+   Due:   {{ a.due or "-" }}
+{% else %}
+No action items were identified.
+{% endfor %}
+
+6. ASSIGNED INDIVIDUALS
+{% for p in v.assignees %}
+- {{ p }}
+{% else %}
+No owners were explicitly identified.
+{% endfor %}
+
+7. DEADLINES
+{% for a in v.deadlines %}
+- {{ a.due }}: {{ a.description }}
+{% else %}
+No deadlines were explicitly established.
+{% endfor %}
+
+8. OUTSTANDING QUESTIONS
+{% for q in v.questions %}
+- {{ q }}
+{% else %}
+None recorded.
+{% endfor %}
+
+9. FOLLOW-UP RECOMMENDATIONS
+{% for f in v.follow_ups %}
+- {{ f }}
+{% else %}
+None.
+{% endfor %}
+{% if v.transcript_url %}
+
+10. TRANSCRIPT
+{{ v.transcript_url }}
+(access is controlled by Google Workspace permissions)
+{% endif %}
+{% if v.recap_url %}
+
+View this recap in ORCA AI: {{ v.recap_url }}
+{% endif %}
+
+--
+AI-generated content. This recap was produced automatically by {{ v.brand.name }} from the
+meeting transcript and may contain errors or omissions. Please review it before relying on it,
+and confirm decisions, owners and deadlines with the people involved.
+
+Confidential. This message is intended only for authorized {{ v.brand.org_name }} meeting
+participants. Do not forward it outside {{ v.brand.org_name }}. If you received it in error,
+please notify the sender and delete it.

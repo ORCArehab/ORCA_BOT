@@ -1,0 +1,88 @@
+# ORCA AI — local development stack (MOCK mode, synthetic data, no external services).
+#
+#   docker compose up --build          # db → migrate (one-shot) → app on http://127.0.0.1:8080
+#   docker compose run --rm migrate    # re-run migrations
+#   docker compose down -v             # stop and delete the local database volume
+#
+# Postgres is published on 127.0.0.1:5433 so it never clashes with the isolated Homebrew
+# cluster from scripts/local_db.sh (127.0.0.1:55432) or a system Postgres on 5432.
+# All ports bind to loopback only. Trust auth is acceptable ONLY because this database is
+# local, loopback-bound and holds synthetic data.
+
+name: orca-ai-local
+
+x-orca-env: &orca-env
+  ORCA_ENVIRONMENT: local
+  ORCA_MODE: MOCK
+  ORCA_PRODUCTION_ENABLED: "false"
+  ORCA_LOG_JSON: "false"
+  ORCA_LOG_LEVEL: INFO
+  ORCA_PUBLIC_BASE_URL: http://localhost:8080
+  ORCA_PUSH_AUTH_AUDIENCE: http://localhost:8080
+  ORCA_DATABASE_URL: postgresql+asyncpg://orca_dev@db:5432/orca_ai
+  ORCA_DATABASE_SCHEMA: orca_ai
+  ORCA_AI_PROVIDER: mock
+  ORCA_AI_MODEL: mock-deterministic-v1
+  ORCA_AI_PROVIDER_ALLOWLIST: mock
+  ORCA_DELIVERY_ENABLED: "false"
+  ORCA_ALLOW_REAL_MEETING_DATA: "false"
+  # Local-only in-memory secret (environment=local). Not a real credential.
+  ORCA_LOCAL_SECRET__CALENDAR_CHANNEL_TOKEN: local-dev-only-channel-token
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: orca_dev
+      POSTGRES_DB: orca_ai
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - orca-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orca_dev -d orca_ai"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    build:
+      context: .
+      args:
+        AI_EXTRAS: ""
+    image: orca-ai:local
+    command: ["alembic", "upgrade", "head"]
+    environment: *orca-env
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    image: orca-ai:local
+    environment:
+      <<: *orca-env
+      PORT: "8080"
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=2).status == 200 else 1)"
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  orca-pgdata:

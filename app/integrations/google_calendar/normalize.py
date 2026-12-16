@@ -1,0 +1,142 @@
+"""Calendar API ``Event`` JSON -> ``CalendarEvent`` (raw dicts never leave this package)."""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+from urllib.parse import urlparse
+
+from app.domain.enums import AttendeeResponse
+from app.domain.models import CalendarAttendee, CalendarEvent, EventAttachment
+from app.integrations.google_common.timeutil import parse_event_time, parse_rfc3339
+
+SYNTHETIC_PROPERTY = "orca_synthetic"
+MEET_CODE_RE = re.compile(r"^[a-z]{3}-[a-z]{4}-[a-z]{3}$")
+_RESPONSES = {r.value: r for r in AttendeeResponse}
+
+
+def _str(value: object) -> str | None:
+    return value if isinstance(value, str) and value else None
+
+
+def _attendee(raw: dict[str, Any], bot_email: str | None) -> CalendarAttendee | None:
+    email = _str(raw.get("email"))
+    if email is None:
+        return None
+    is_self = bool(raw.get("self")) or (
+        bot_email is not None and email.lower() == bot_email.lower()
+    )
+    return CalendarAttendee(
+        email=email.lower(),
+        display_name=_str(raw.get("displayName")),
+        response_status=_RESPONSES.get(str(raw.get("responseStatus")),
+                                       AttendeeResponse.NEEDS_ACTION),
+        organizer=bool(raw.get("organizer")),
+        is_self=is_self,
+        optional=bool(raw.get("optional")),
+        resource=bool(raw.get("resource")),
+    )
+
+
+def meeting_code_from_uri(uri: str | None) -> str | None:
+    if not uri:
+        return None
+    parsed = urlparse(uri)
+    if parsed.hostname != "meet.google.com":
+        return None
+    code = parsed.path.strip("/").split("/")[0].lower()
+    return code if MEET_CODE_RE.match(code) else None
+
+
+def _conference(raw: dict[str, Any]) -> tuple[str | None, str | None, str | None]:
+    """-> (meeting_code, meet_uri, conference_id). Only Google Meet conferences count."""
+    conf = raw.get("conferenceData")
+    hangout_link = _str(raw.get("hangoutLink"))
+    if not isinstance(conf, dict):
+        link_code = meeting_code_from_uri(hangout_link)
+        return (link_code, hangout_link, None) if link_code else (None, None, None)
+    solution = conf.get("conferenceSolution") or {}
+    sol_type = (solution.get("key") or {}).get("type") if isinstance(solution, dict) else None
+    if sol_type not in (None, "hangoutsMeet"):
+        return None, None, None  # third-party conferencing (Zoom, Teams, ...)
+    conference_id = _str(conf.get("conferenceId"))
+    uri: str | None = None
+    code: str | None = None
+    for ep in conf.get("entryPoints") or []:
+        if isinstance(ep, dict) and ep.get("entryPointType") == "video":
+            uri = _str(ep.get("uri"))
+            code = _str(ep.get("meetingCode")) or meeting_code_from_uri(uri)
+            break
+    uri = uri or hangout_link
+    code = code or meeting_code_from_uri(uri)
+    if code is None and conference_id and MEET_CODE_RE.match(conference_id):
+        code = conference_id
+    if code is None and uri is None:
+        return None, None, conference_id
+    return (code.lower() if code else None), uri, conference_id
+
+
+def _attachments(raw: dict[str, Any]) -> tuple[EventAttachment, ...]:
+    out: list[EventAttachment] = []
+    for a in raw.get("attachments") or []:
+        if not isinstance(a, dict):
+            continue
+        out.append(EventAttachment(
+            file_id=_str(a.get("fileId")),
+            title=_str(a.get("title")),
+            mime_type=_str(a.get("mimeType")),
+            file_url=_str(a.get("fileUrl")),
+        ))
+    return tuple(out)
+
+
+def _is_synthetic(raw: dict[str, Any]) -> bool:
+    ext = raw.get("extendedProperties")
+    if not isinstance(ext, dict):
+        return False
+    private = ext.get("private")
+    if not isinstance(private, dict):
+        return False
+    return str(private.get(SYNTHETIC_PROPERTY, "")).strip().lower() == "true"
+
+
+def normalize_event(raw: dict[str, Any], *, bot_email: str | None = None) -> CalendarEvent:
+    """Normalize one Calendar ``Event`` resource (incl. sparse cancelled tombstones)."""
+    event_id = str(raw["id"])
+    original = raw.get("originalStartTime")
+    attendees = tuple(
+        a for a in (_attendee(x, bot_email) for x in raw.get("attendees") or []
+                    if isinstance(x, dict))
+        if a is not None
+    )
+    code, uri, conference_id = _conference(raw)
+    organizer_raw = raw.get("organizer")
+    creator_raw = raw.get("creator")
+    organizer: dict[str, Any] = organizer_raw if isinstance(organizer_raw, dict) else {}
+    creator: dict[str, Any] = creator_raw if isinstance(creator_raw, dict) else {}
+    try:
+        sequence = int(raw.get("sequence") or 0)
+    except (TypeError, ValueError):
+        sequence = 0
+    org_email = _str(organizer.get("email"))
+    creator_email = _str(creator.get("email"))
+    return CalendarEvent(
+        event_id=event_id,
+        ical_uid=_str(raw.get("iCalUID")) or event_id,
+        recurring_event_id=_str(raw.get("recurringEventId")),
+        original_start_time=parse_event_time(original),
+        status=_str(raw.get("status")) or "confirmed",
+        summary=_str(raw.get("summary")),
+        organizer_email=org_email.lower() if org_email else None,
+        creator_email=creator_email.lower() if creator_email else None,
+        start=parse_event_time(raw.get("start")),
+        end=parse_event_time(raw.get("end")),
+        attendees=attendees,
+        meeting_code=code,
+        meet_uri=uri,
+        conference_id=conference_id,
+        attachments=_attachments(raw),
+        updated=parse_rfc3339(raw.get("updated")),
+        sequence=sequence,
+        is_synthetic=_is_synthetic(raw),
+    )

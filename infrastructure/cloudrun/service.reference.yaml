@@ -1,0 +1,60 @@
+# REFERENCE ONLY — Knative-style view of what Terraform (modules/service) creates, for review
+# and for `gcloud run services describe --format=export` diffs. Terraform is the source of
+# truth; do NOT `gcloud run services replace` with this file. Placeholders in <>.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: orca-ai-staging
+  labels:
+    app: orca-ai
+    environment: staging
+  annotations:
+    run.googleapis.com/ingress: all            # Calendar push + Chat need public ingress; app authenticates every route
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "3"
+        run.googleapis.com/cpu-throttling: "true"     # CPU only during requests
+        run.googleapis.com/startup-cpu-boost: "true"
+        run.googleapis.com/cloudsql-instances: <PROJECT>:<REGION>:<EXISTING_INSTANCE>
+    spec:
+      serviceAccountName: orca-ai-stg-runtime@<PROJECT>.iam.gserviceaccount.com
+      containerConcurrency: 20
+      timeoutSeconds: 900
+      containers:
+        - image: <REGION>-docker.pkg.dev/<PROJECT>/orca-ai/orca-ai@sha256:<digest>
+          ports:
+            - containerPort: 8080
+          resources:
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          env:
+            - { name: ORCA_ENVIRONMENT, value: staging }
+            - { name: ORCA_MODE, value: READ_ONLY }
+            - { name: ORCA_LOG_JSON, value: "true" }
+            - { name: ORCA_PUBLIC_BASE_URL, value: "https://orca-ai-staging-<PROJECT_NUMBER>.<REGION>.run.app" }
+            - { name: ORCA_PUSH_AUTH_AUDIENCE, value: "https://orca-ai-staging-<PROJECT_NUMBER>.<REGION>.run.app" }
+            - { name: ORCA_GCP_PROJECT_ID, value: <PROJECT> }
+            - { name: ORCA_TASKS_QUEUE, value: orca-ai-stg-jobs }
+            - { name: ORCA_TASKS_INVOKER_SERVICE_ACCOUNT, value: orca-ai-stg-tasks-invoker@<PROJECT>.iam.gserviceaccount.com }
+            - { name: ORCA_SCHEDULER_SERVICE_ACCOUNT, value: orca-ai-stg-scheduler@<PROJECT>.iam.gserviceaccount.com }
+            - { name: ORCA_PUBSUB_PUSH_SERVICE_ACCOUNT, value: orca-ai-stg-pubsub-push@<PROJECT>.iam.gserviceaccount.com }
+            - { name: ORCA_WORKSPACE_EVENTS_TOPIC, value: projects/<PROJECT>/topics/orca-ai-stg-workspace-events }
+            - { name: ORCA_GOOGLE_OAUTH_SECRET_NAME, value: projects/<PROJECT>/secrets/orca-ai-stg-bot-oauth/versions/latest }
+            - { name: ORCA_CALENDAR_CHANNEL_TOKEN_SECRET_NAME, value: projects/<PROJECT>/secrets/orca-ai-stg-calendar-channel-token/versions/latest }
+            - name: ORCA_DATABASE_URL
+              valueFrom:
+                secretKeyRef: { name: orca-ai-stg-database-url, key: latest }
+          startupProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            periodSeconds: 3
+            timeoutSeconds: 2
+            failureThreshold: 20
+          livenessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            periodSeconds: 30
+            timeoutSeconds: 3
+            failureThreshold: 3

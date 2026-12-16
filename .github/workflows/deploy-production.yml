@@ -1,0 +1,143 @@
+# ORCA AI — PRODUCTION deployment. Manual dispatch only, from a release tag; the `production` GitHub Environment must be
+# configured with required reviewers (approval gate) and these ENVIRONMENT VARIABLES (not
+# secrets — none of them is sensitive; there are NO JSON keys anywhere):
+#   GCP_PROJECT_ID, GCP_REGION, GCP_WORKLOAD_IDENTITY_PROVIDER, GCP_DEPLOYER_SA,
+#   AR_REPOSITORY (e.g. us-central1-docker.pkg.dev/PROJECT/orca-ai),
+#   CLOUD_RUN_SERVICE (orca-ai), MIGRATION_JOB (orca-ai-migrate),
+#   AI_EXTRAS (e.g. openai | vertex | "" )
+# Values come from `terraform output` in infrastructure/terraform/envs/production.
+name: deploy-production
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_migrations:
+        description: "Run the migration Cloud Run Job before deploying"
+        type: boolean
+        default: true
+      traffic_percent:
+        description: "Initial canary % (gradual rollout; promote further with scripts/deploy/promote.sh)"
+        type: choice
+        options: ["0", "10", "50", "100"]
+        default: "10"
+      confirm:
+        description: 'Type "deploy production" to confirm'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: build → migrate → deploy (no traffic) → smoke → promote
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: production # approval gate (required reviewers)
+    permissions:
+      contents: read
+      id-token: write # OIDC token for Workload Identity Federation
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      REGION: ${{ vars.GCP_REGION }}
+      AR_REPOSITORY: ${{ vars.AR_REPOSITORY }}
+      SERVICE: ${{ vars.CLOUD_RUN_SERVICE }}
+      MIGRATION_JOB: ${{ vars.MIGRATION_JOB }}
+      AI_EXTRAS: ${{ vars.AI_EXTRAS }}
+      RUN_MIGRATIONS: ${{ inputs.run_migrations }}
+      TRAFFIC_PERCENT: ${{ inputs.traffic_percent }}
+      CONFIRM: ${{ inputs.confirm }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check configuration and release ref
+        run: |
+          [ "$CONFIRM" = "deploy production" ] || { echo "::error::confirmation text mismatch"; exit 1; }
+          case "$GITHUB_REF" in
+            refs/tags/v*) ;;
+            *) echo "::error::production deploys must be dispatched from a release tag (refs/tags/v*)"; exit 1 ;;
+          esac
+          for v in PROJECT_ID REGION AR_REPOSITORY SERVICE MIGRATION_JOB; do
+            [ -n "${!v}" ] || { echo "::error::environment variable for $v is not set"; exit 1; }
+          done
+          case "$TRAFFIC_PERCENT" in 0|10|50|100) ;; *) echo "bad traffic_percent"; exit 1 ;; esac
+
+      - id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SA }}
+          create_credentials_file: true
+
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: Build and push image
+        id: image
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_SHA::12}-${GITHUB_RUN_ID}"
+          IMAGE="${AR_REPOSITORY}/orca-ai:${TAG}"
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          docker build --build-arg AI_EXTRAS="${AI_EXTRAS}" \
+            --label org.opencontainers.image.revision="${GITHUB_SHA}" -t "$IMAGE" .
+          docker push "$IMAGE"
+          DIGEST_REF="$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE")"
+          echo "ref=${DIGEST_REF}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Image: ${DIGEST_REF}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run database migrations (Cloud Run Job)
+        if: env.RUN_MIGRATIONS == 'true'
+        env:
+          IMAGE_REF: ${{ steps.image.outputs.ref }}
+        run: |
+          set -euo pipefail
+          gcloud run jobs update "$MIGRATION_JOB" --image "$IMAGE_REF" \
+            --region "$REGION" --project "$PROJECT_ID" --quiet
+          gcloud run jobs execute "$MIGRATION_JOB" --region "$REGION" --project "$PROJECT_ID" --wait
+
+      - name: Deploy new revision with NO traffic
+        id: deploy
+        env:
+          IMAGE_REF: ${{ steps.image.outputs.ref }}
+          TAG: ${{ steps.image.outputs.tag }}
+        run: |
+          set -euo pipefail
+          REV_TAG="c-$(echo "$TAG" | tr -cd 'a-z0-9' | cut -c1-20)"
+          gcloud run deploy "$SERVICE" --image "$IMAGE_REF" --region "$REGION" \
+            --project "$PROJECT_ID" --no-traffic --tag "$REV_TAG" --quiet
+          REVISION="$(gcloud run services describe "$SERVICE" --region "$REGION" \
+            --project "$PROJECT_ID" --format='value(status.latestCreatedRevisionName)')"
+          URL="$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT_ID" \
+            --format=json | python3 -c 'import json,sys; t=sys.argv[1]; d=json.load(sys.stdin); print(next(x["url"] for x in d["status"]["traffic"] if x.get("tag")==t))' "$REV_TAG")"
+          echo "revision=${REVISION}" >> "$GITHUB_OUTPUT"
+          echo "url=${URL}" >> "$GITHUB_OUTPUT"
+          echo "Revision ${REVISION} at ${URL} (0% traffic)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Smoke test tagged revision
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 20); do
+            if curl -fsS "${URL}/healthz" && curl -fsS "${URL}/readyz"; then echo; exit 0; fi
+            sleep 3
+          done
+          echo "::error::smoke test failed; revision keeps 0% traffic"
+          exit 1
+
+      - name: Shift traffic
+        if: env.TRAFFIC_PERCENT != '0'
+        env:
+          REVISION: ${{ steps.deploy.outputs.revision }}
+        run: |
+          set -euo pipefail
+          gcloud run services update-traffic "$SERVICE" --region "$REGION" --project "$PROJECT_ID" \
+            --to-revisions "${REVISION}=${TRAFFIC_PERCENT}" --quiet
+          echo "Traffic: ${REVISION}=${TRAFFIC_PERCENT}%" >> "$GITHUB_STEP_SUMMARY"

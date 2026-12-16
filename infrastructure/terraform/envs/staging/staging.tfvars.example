@@ -1,0 +1,30 @@
+# Copy to staging.tfvars (git-ignored: *.tfvars). NO SECRET VALUES — only names/ids/flags.
+project_id               = "REPLACE_WITH_STAGING_PROJECT_ID"
+region                   = "us-central1"
+mode                     = "READ_ONLY" # MOCK | READ_ONLY | PREVIEW | PILOT
+cloudsql_connection_name = "REPLACE_PROJECT:us-central1:REPLACE_EXISTING_INSTANCE"
+# cloudsql_project_id    = "REPLACE_IF_INSTANCE_IN_ANOTHER_PROJECT"
+database_name   = "orca_ai_staging"
+create_database = false # DBA creates database + users (docs/DATABASE.md)
+
+github_repository = "REPLACE_OWNER/REPLACE_REPO"
+
+ai_key_secrets   = [] # e.g. ["openai"] once the provider is approved for staging
+enable_vertex_ai = false
+
+app_env = {
+  ORCA_AI_PROVIDER               = "mock"
+  ORCA_AI_MODEL                  = "mock-deterministic-v1"
+  ORCA_AI_PROVIDER_ALLOWLIST     = "mock"
+  ORCA_DELIVERY_ENABLED          = "false"
+  ORCA_ALLOW_REAL_MEETING_DATA   = "false"
+  ORCA_REQUIRE_MANUAL_APPROVAL   = "true"
+  ORCA_RECIPIENT_POLICY          = "ORGANIZER_ONLY"
+  ORCA_TRANSCRIPT_PERSISTENCE    = "REFERENCE_ONLY"
+  ORCA_PILOT_ORGANIZER_ALLOWLIST = ""
+}
+
+min_instances    = 0
+max_instances    = 2
+scheduler_paused = true # unpause after the first real image is deployed
+alerts_enabled   = false
