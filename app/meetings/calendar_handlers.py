@@ -52,7 +52,9 @@ async def handle_calendar_sync(ctx: JobContext) -> None:
         for event in result.events:
             await ctx.enqueuer.enqueue(
                 uow, JobType.PROCESS_INVITATION, key_invitation(event),
-                payload={"event": event.model_dump(mode="json")},
+                # The dial-in PIN is a meeting-entry secret: never persisted in job payloads
+                # (PHONE_DIAL_IN re-reads it from Calendar at dial time).
+                payload={"event": event.model_dump(mode="json", exclude={"dial_in_pin"})},
             )
         if result.next_sync_token:
             await uow.subscriptions.save_sync_token(CALENDAR_WATCH_KIND, target,
@@ -75,6 +77,7 @@ def tombstone_event(event: CalendarEvent) -> CalendarEvent:
         "summary": None, "organizer_email": None, "creator_email": None, "attendees": (),
         "start": None, "end": None, "original_start_time": None, "meet_space_name": None,
         "meeting_code": None, "meet_uri": None, "conference_id": None, "attachments": (),
+        "dial_in_number": None, "dial_in_pin": None,
     })
 
 
@@ -228,6 +231,11 @@ async def handle_process_invitation(ctx: JobContext) -> None:
 
         if space is not None and instance.meet_space_name != space:
             instance.meet_space_name = space
+        if state_of(instance) == S.SCHEDULED:
+            # Phone dial-in transcription (no-op unless enabled; reschedules get a new job).
+            from app.meetings.phone_handlers import maybe_schedule_dial_in
+
+            await maybe_schedule_dial_in(ctx, uow, instance, event)
         if state_of(instance) == S.SCHEDULED and instance.meet_space_name:
             await ctx.enqueuer.enqueue(
                 uow, JobType.ENSURE_MEET_SUBSCRIPTION, key_meet_sub(instance.meet_space_name),

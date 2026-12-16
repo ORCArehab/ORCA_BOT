@@ -135,3 +135,18 @@ class DeliveryError(ExternalServiceError):
 class PermanentDeliveryError(DeliveryError):
     code = "DELIVERY_PERMANENT_ERROR"
     retryable = False
+
+
+class TelephonyOutcomeUnknown(ExternalServiceError):
+    """The call request timed out: the provider may or may not have placed the call.
+    Never retried automatically (a second call would join the meeting twice)."""
+
+    code = "TELEPHONY_OUTCOME_UNKNOWN"
+    retryable = False
+
+
+class PermanentExternalError(ExternalServiceError):
+    """A 4xx-class provider error that retrying cannot fix (bad number, bad request)."""
+
+    code = "EXTERNAL_PERMANENT_ERROR"
+    retryable = False

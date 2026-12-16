@@ -57,6 +57,7 @@ from app.domain.enums import (
     JobType,
     MeetingPermission,
     MeetingState,
+    PhoneSessionStatus,
     Sensitivity,
     SummaryStatus,
     TranscriptSourceKind,
@@ -436,6 +437,33 @@ class WorkspaceSubscription(TimestampMixin, Base):
     meeting_instance_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("meeting_instances.id", ondelete="SET NULL"), index=True
     )
+
+
+class PhoneSession(TimestampMixin, Base):
+    """The bot's phone call into one meeting instance (at most one per instance).
+
+    Holds provider identifiers and storage URIs only: never the dial-in number, PIN, audio or
+    transcript text. ``audio_uri`` is cleared once the audio object is deleted.
+    """
+
+    __tablename__ = "phone_sessions"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    meeting_instance_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("meeting_instances.id", ondelete="CASCADE"), unique=True, nullable=False
+    )
+    status: Mapped[PhoneSessionStatus] = mapped_column(
+        _enum(PhoneSessionStatus), default=PhoneSessionStatus.PENDING, nullable=False,
+        index=True,
+    )
+    call_sid: Mapped[str | None] = mapped_column(String(64), unique=True)
+    recording_sid: Mapped[str | None] = mapped_column(String(64), unique=True)
+    recording_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    audio_uri: Mapped[str | None] = mapped_column(String(1024))
+    stt_operation: Mapped[str | None] = mapped_column(String(512))
+    result_uri: Mapped[str | None] = mapped_column(String(1024))
+    call_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    call_ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    error_code: Mapped[str | None] = mapped_column(String(64))
 
 
 class AuditEvent(Base):

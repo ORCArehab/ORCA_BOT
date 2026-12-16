@@ -15,7 +15,13 @@ from typing import Annotated
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
-from app.domain.enums import AIProviderName, Environment, OperatingMode, TranscriptPersistence
+from app.domain.enums import (
+    AIProviderName,
+    Environment,
+    OperatingMode,
+    Sensitivity,
+    TranscriptPersistence,
+)
 
 
 def _split_csv(value: object) -> object:
@@ -174,6 +180,55 @@ class Settings(BaseSettings):
     # Meeting timezone used for rendering when the calendar event has none.
     default_timezone: str = "America/Los_Angeles"
 
+    # --- Phone dial-in transcription (docs/PHONE_DIALIN.md) --------------------------------
+    # The bot dials the Meet phone number + PIN, announces itself, records the call (Twilio)
+    # and transcribes it with Google Cloud Speech-to-Text. Off by default outside MOCK.
+    phone_dialin_enabled: bool = False
+    twilio_account_sid: str = ""  # not a secret (account identifier)
+    # Secret Manager resource holding the Twilio auth token (or an API key secret).
+    twilio_auth_token_secret_name: str = (
+        "projects/PROJECT/secrets/orca-ai-twilio-auth-token/versions/latest"
+    )
+    twilio_from_number: str = ""  # E.164 caller id owned by the Twilio account
+    twilio_api_base: str = "https://api.twilio.com"
+    # Only dial numbers with these prefixes (toll-fraud guard). Meet US numbers are +1.
+    phone_dialin_allowed_prefixes: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["+1"]
+    )
+    # Preferred dial-in region (conferenceData entryPoints regionCode).
+    phone_dialin_region: str = "US"
+    # Sensitivities the bot may record. HR/CLINICAL need verified BAAs (Twilio + Google).
+    phone_dialin_sensitivities: Annotated[list[Sensitivity], NoDecode] = Field(
+        default_factory=lambda: [Sensitivity.STANDARD, Sensitivity.CONFIDENTIAL]
+    )
+    # DTMF sent after the call connects ("w" = 0.5 s pause). {pin} is the meeting PIN.
+    phone_send_digits_template: str = "wwwwwwww{pin}#"
+    phone_join_offset_seconds: int = 60  # dial this long after the scheduled start
+    phone_announce_delay_seconds: int = 8  # silence before the announcement (PIN entry)
+    phone_announcement: str = (
+        "Hello, this is ORCA A.I., the ORCA Rehab meeting assistant. "
+        "This meeting is being recorded and transcribed to prepare meeting notes for the "
+        "organizer. If you do not consent, please ask the organizer to remove ORCA A.I. "
+        "from the meeting."
+    )
+    phone_announcement_voice: str = "Polly.Joanna"
+    # Hang up this long after the scheduled end (meetings that run over). Hard cap below.
+    phone_max_overrun_minutes: int = 30
+    phone_max_call_minutes: int = 240
+    # Google Cloud Speech-to-Text v2 (batch, diarization) + a GCS bucket for audio/results.
+    speech_project_id: str = ""  # defaults to gcp_project_id
+    speech_location: str = "us"
+    speech_model: str = "chirp_3"
+    speech_language_codes: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["en-US"]
+    )
+    speech_diarization: bool = True
+    speech_min_speakers: int = 1
+    speech_max_speakers: int = 10
+    transcription_bucket: str = ""  # bucket with a lifecycle rule (transcript retention)
+    speech_poll_seconds: int = 60
+    speech_max_wait_minutes: int = 240
+
     # --- Development guard ------------------------------------------------------------------
     # Outside PRODUCTION, refuse to process any meeting not explicitly marked synthetic/test,
     # unless this is set (requires PILOT with allowlist).
@@ -187,11 +242,20 @@ class Settings(BaseSettings):
         "chat_space_allowlist",
         "ai_provider_allowlist",
         "ai_sensitive_provider_allowlist",
+        "phone_dialin_allowed_prefixes",
+        "phone_dialin_sensitivities",
+        "speech_language_codes",
         mode="before",
     )
     @classmethod
     def _csv(cls, v: object) -> object:
         return _split_csv(v)
+
+    @field_validator("ai_fallback_provider", "ai_fallback_model", mode="before")
+    @classmethod
+    def _blank_is_none(cls, v: object) -> object:
+        # ``ORCA_AI_FALLBACK_PROVIDER=`` (as in .env.example) means "no fallback".
+        return None if isinstance(v, str) and not v.strip() else v
 
     @model_validator(mode="after")
     def _enforce_mode_invariants(self) -> Settings:
@@ -213,7 +277,30 @@ class Settings(BaseSettings):
             object.__setattr__(self, "require_manual_approval", True)
         if self.mode == OperatingMode.PILOT and not self.pilot_organizer_allowlist:
             raise ValueError("PILOT mode requires ORCA_PILOT_ORGANIZER_ALLOWLIST")
+        if self.phone_dialin_enabled and self.mode != OperatingMode.MOCK:
+            self._check_phone_settings()
         return self
+
+    def _check_phone_settings(self) -> None:
+        missing = [name for name, value in (
+            ("ORCA_TWILIO_ACCOUNT_SID", self.twilio_account_sid),
+            ("ORCA_TWILIO_FROM_NUMBER", self.twilio_from_number),
+            ("ORCA_TRANSCRIPTION_BUCKET", self.transcription_bucket),
+        ) if not value]
+        if "PROJECT" in self.twilio_auth_token_secret_name:
+            missing.append("ORCA_TWILIO_AUTH_TOKEN_SECRET_NAME")
+        if missing:
+            raise ValueError(f"phone dial-in enabled but not configured: {', '.join(missing)}")
+        if "{pin}" not in self.phone_send_digits_template:
+            raise ValueError("ORCA_PHONE_SEND_DIGITS_TEMPLATE must contain {pin}")
+        if not self.twilio_api_base.startswith("https://"):
+            raise ValueError("ORCA_TWILIO_API_BASE must be https")
+        if not self.phone_dialin_allowed_prefixes:
+            raise ValueError("ORCA_PHONE_DIALIN_ALLOWED_PREFIXES must not be empty")
+
+    @property
+    def effective_speech_project(self) -> str:
+        return self.speech_project_id or self.gcp_project_id
 
     @property
     def all_internal_domains(self) -> set[str]:

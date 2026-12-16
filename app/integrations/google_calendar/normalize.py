@@ -76,6 +76,51 @@ def _conference(raw: dict[str, Any]) -> tuple[str | None, str | None, str | None
     return (code.lower() if code else None), uri, conference_id
 
 
+_E164_RE = re.compile(r"^\+[1-9]\d{7,14}$")
+_PIN_RE = re.compile(r"^\d{4,16}$")
+
+
+def normalize_phone_number(value: str | None) -> str | None:
+    """"tel:+1-650-555-0123" / "+1 650-555-0123" -> "+16505550123" (E.164) or None."""
+    if not value:
+        return None
+    raw = value.strip()
+    if raw.lower().startswith("tel:"):
+        raw = raw[4:]
+    raw = raw.split(";", 1)[0].split(",", 1)[0]
+    digits = "+" + re.sub(r"\D", "", raw) if raw.startswith("+") else None
+    return digits if digits and _E164_RE.match(digits) else None
+
+
+def _dial_in(raw: dict[str, Any], region: str | None = None) -> tuple[str | None, str | None]:
+    """-> (E.164 number, PIN) of a Google Meet phone entry point (preferring ``region``).
+    Only Google Meet conferences qualify (third-party conferencing is ignored)."""
+    conf = raw.get("conferenceData")
+    if not isinstance(conf, dict):
+        return None, None
+    solution = conf.get("conferenceSolution") or {}
+    sol_type = (solution.get("key") or {}).get("type") if isinstance(solution, dict) else None
+    if sol_type != "hangoutsMeet":
+        return None, None
+    candidates: list[tuple[str, str, str | None]] = []
+    for ep in conf.get("entryPoints") or []:
+        if not isinstance(ep, dict) or ep.get("entryPointType") != "phone":
+            continue
+        number = normalize_phone_number(_str(ep.get("uri")) or _str(ep.get("label")))
+        pin = _str(ep.get("pin")) or _str(ep.get("accessCode")) or _str(ep.get("passcode"))
+        pin = re.sub(r"\D", "", pin) if pin else None
+        if number and pin and _PIN_RE.match(pin):
+            candidates.append((number, pin, _str(ep.get("regionCode"))))
+    if not candidates:
+        return None, None
+    if region:
+        for number, pin, code in candidates:
+            if code and code.upper() == region.upper():
+                return number, pin
+    number, pin, _ = candidates[0]
+    return number, pin
+
+
 def _attachments(raw: dict[str, Any]) -> tuple[EventAttachment, ...]:
     out: list[EventAttachment] = []
     for a in raw.get("attachments") or []:
@@ -110,6 +155,7 @@ def normalize_event(raw: dict[str, Any], *, bot_email: str | None = None) -> Cal
         if a is not None
     )
     code, uri, conference_id = _conference(raw)
+    dial_number, dial_pin = _dial_in(raw, "US")
     organizer_raw = raw.get("organizer")
     creator_raw = raw.get("creator")
     organizer: dict[str, Any] = organizer_raw if isinstance(organizer_raw, dict) else {}
@@ -135,6 +181,8 @@ def normalize_event(raw: dict[str, Any], *, bot_email: str | None = None) -> Cal
         meeting_code=code,
         meet_uri=uri,
         conference_id=conference_id,
+        dial_in_number=dial_number,
+        dial_in_pin=dial_pin,
         attachments=_attachments(raw),
         updated=parse_rfc3339(raw.get("updated")),
         sequence=sequence,

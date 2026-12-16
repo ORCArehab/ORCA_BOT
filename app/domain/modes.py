@@ -22,33 +22,36 @@ class Capabilities:
     external_delivery: bool  # send real Gmail / Chat messages
     require_approval: bool
     restrict_to_pilot_allowlist: bool
+    # Bot joins meetings by phone and records/transcribes them (visible to participants;
+    # still requires settings.phone_dialin_enabled).
+    join_by_phone: bool
 
 
 _MATRIX: dict[M, Capabilities] = {
     M.MOCK: Capabilities(
         use_real_google=False, modify_calendar=True, create_subscriptions=True,
         retrieve_transcripts=True, run_ai=True, use_real_ai=False, external_delivery=False,
-        require_approval=False, restrict_to_pilot_allowlist=False,
+        require_approval=False, restrict_to_pilot_allowlist=False, join_by_phone=True,
     ),
     M.READ_ONLY: Capabilities(
         use_real_google=True, modify_calendar=False, create_subscriptions=True,
         retrieve_transcripts=True, run_ai=False, use_real_ai=False, external_delivery=False,
-        require_approval=True, restrict_to_pilot_allowlist=False,
+        require_approval=True, restrict_to_pilot_allowlist=False, join_by_phone=False,
     ),
     M.PREVIEW: Capabilities(
         use_real_google=True, modify_calendar=False, create_subscriptions=True,
         retrieve_transcripts=True, run_ai=True, use_real_ai=True, external_delivery=False,
-        require_approval=True, restrict_to_pilot_allowlist=False,
+        require_approval=True, restrict_to_pilot_allowlist=False, join_by_phone=True,
     ),
     M.PILOT: Capabilities(
         use_real_google=True, modify_calendar=True, create_subscriptions=True,
         retrieve_transcripts=True, run_ai=True, use_real_ai=True, external_delivery=True,
-        require_approval=True, restrict_to_pilot_allowlist=True,
+        require_approval=True, restrict_to_pilot_allowlist=True, join_by_phone=True,
     ),
     M.PRODUCTION: Capabilities(
         use_real_google=True, modify_calendar=True, create_subscriptions=True,
         retrieve_transcripts=True, run_ai=True, use_real_ai=True, external_delivery=True,
-        require_approval=False, restrict_to_pilot_allowlist=False,
+        require_approval=False, restrict_to_pilot_allowlist=False, join_by_phone=True,
     ),
 }
 

@@ -12,6 +12,11 @@ github_repository = "REPLACE_OWNER/REPLACE_REPO"
 ai_key_secrets   = [] # only providers with a signed BAA/contract (docs/AI_PROVIDERS.md)
 enable_vertex_ai = false
 
+# Phone dial-in transcriber (Business Starter has no Meet transcripts). Verify the Twilio and
+# Google Cloud BAAs first. Requires ORCA_TWILIO_ACCOUNT_SID / ORCA_TWILIO_FROM_NUMBER below.
+enable_phone_dialin          = false
+transcription_retention_days = 7
+
 app_env = {
   ORCA_AI_PROVIDER               = "mock"
   ORCA_AI_MODEL                  = "mock-deterministic-v1"

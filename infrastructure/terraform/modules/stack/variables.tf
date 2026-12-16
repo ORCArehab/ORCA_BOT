@@ -257,3 +257,26 @@ variable "enable_uptime_check" {
   type        = bool
   default     = false
 }
+
+# ---------------------------------------------------------------- phone dial-in transcription
+variable "enable_phone_dialin" {
+  description = "Phone dial-in transcriber (Twilio + Speech-to-Text): enables speech/storage APIs, creates the private transcription bucket, the twilio-auth-token secret container and the runtime grants. Requires verified BAAs before real meetings."
+  type        = bool
+  default     = false
+}
+
+variable "transcription_retention_days" {
+  description = "Bucket lifecycle: delete audio/STT results after this many days (keep equal to ORCA_TRANSCRIPT_RETENTION_DAYS)."
+  type        = number
+  default     = 7
+  validation {
+    condition     = var.transcription_retention_days >= 1 && var.transcription_retention_days <= 30
+    error_message = "transcription_retention_days must be between 1 and 30."
+  }
+}
+
+variable "speech_location" {
+  description = "Speech-to-Text v2 location (us | eu | global | a region supporting the model)."
+  type        = string
+  default     = "us"
+}

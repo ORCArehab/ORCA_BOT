@@ -96,6 +96,10 @@ class CalendarEvent(Frozen):
     meet_uri: str | None = None
     conference_id: str | None = None  # conferenceData.conferenceId
     attachments: tuple[EventAttachment, ...] = ()
+    # Google Meet phone dial-in (conferenceData entryPoints[type=phone]). The PIN grants entry
+    # to the meeting: never log it. Used only by the phone dial-in transcriber.
+    dial_in_number: str | None = None  # E.164, e.g. "+16505550123"
+    dial_in_pin: str | None = None  # digits only
     updated: datetime | None = None
     sequence: int = 0
     # Development guard: event carries private extended property orca_synthetic=true
@@ -139,6 +143,20 @@ class TranscriptRef(Frozen):
     state: str | None = None  # Meet transcript state: STARTED | ENDED | FILE_GENERATED
     start_time: datetime | None = None
     end_time: datetime | None = None
+
+
+class SpeechJob(Frozen):
+    """A submitted Speech-to-Text batch job for one call recording."""
+
+    operation_name: str
+    audio_uri: str  # gs://... (deleted once transcription finishes)
+    output_uri_prefix: str
+
+
+class SpeechJobStatus(Frozen):
+    done: bool
+    result_uri: str | None = None  # gs://... JSON result (transcript text: retention-bound)
+    error: str | None = None  # machine-readable error summary (no content)
 
 
 class TranscriptSegment(Frozen):

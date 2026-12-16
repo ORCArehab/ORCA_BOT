@@ -36,7 +36,11 @@ locals {
     contains(var.ai_key_secrets, "openai") ? { "openai-api-key" = "OpenAI API key" } : {},
     contains(var.ai_key_secrets, "anthropic") ? { "anthropic-api-key" = "Anthropic API key" } : {},
   )
-  secret_names = merge(local.base_secrets, local.ai_secrets)
+  phone_secrets = var.enable_phone_dialin ? { "twilio-auth-token" = "Twilio auth token (phone dial-in transcriber)" } : {}
+  secret_names  = merge(local.base_secrets, local.ai_secrets, local.phone_secrets)
+
+  # Phone dial-in: private transcription bucket (audio + Speech-to-Text results).
+  transcription_bucket = "${var.name_prefix}-transcripts-${local.project_number}"
 
   # Secrets the runtime may read (the migrations URL is deliberately excluded).
   runtime_secret_keys    = setsubtract(keys(local.secret_names), ["migrations-database-url"])
@@ -69,6 +73,13 @@ locals {
     },
     contains(var.ai_key_secrets, "openai") ? { ORCA_OPENAI_API_KEY_SECRET_NAME = local.secret_version_path["openai-api-key"] } : {},
     contains(var.ai_key_secrets, "anthropic") ? { ORCA_ANTHROPIC_API_KEY_SECRET_NAME = local.secret_version_path["anthropic-api-key"] } : {},
+    var.enable_phone_dialin ? {
+      ORCA_PHONE_DIALIN_ENABLED          = "true"
+      ORCA_TWILIO_AUTH_TOKEN_SECRET_NAME = local.secret_version_path["twilio-auth-token"]
+      ORCA_TRANSCRIPTION_BUCKET          = local.transcription_bucket
+      ORCA_SPEECH_PROJECT_ID             = var.project_id
+      ORCA_SPEECH_LOCATION               = var.speech_location
+    } : {},
   )
 
   # Infra-derived values win over app_env so identities/URLs cannot drift from IAM reality.
@@ -78,8 +89,9 @@ locals {
 module "project_services" {
   source = "../project_services"
 
-  project_id       = var.project_id
-  enable_vertex_ai = var.enable_vertex_ai
+  project_id          = var.project_id
+  enable_vertex_ai    = var.enable_vertex_ai
+  additional_services = var.enable_phone_dialin ? ["speech.googleapis.com", "storage.googleapis.com"] : []
 }
 
 module "iam" {
@@ -193,6 +205,58 @@ resource "google_artifact_registry_repository_iam_member" "deployer_writer" {
   repository = google_artifact_registry_repository.images.repository_id
   role       = "roles/artifactregistry.writer"
   member     = "serviceAccount:${module.iam.emails["deployer"]}"
+}
+
+# ---------------------------------------------------------------- phone dial-in transcription
+# Audio and Speech-to-Text results hold meeting content (possible PHI): private bucket, no
+# public access, no soft delete (deleted objects are really gone), objects auto-deleted after
+# transcription_retention_days (the app deletes audio as soon as the transcript exists).
+resource "google_storage_bucket" "transcription" {
+  count = var.enable_phone_dialin ? 1 : 0
+
+  project                     = var.project_id
+  name                        = local.transcription_bucket
+  location                    = var.region
+  storage_class               = "STANDARD"
+  uniform_bucket_level_access = true
+  public_access_prevention    = "enforced"
+  force_destroy               = false
+  labels                      = local.labels
+
+  versioning {
+    enabled = false
+  }
+
+  soft_delete_policy {
+    retention_duration_seconds = 0
+  }
+
+  lifecycle_rule {
+    condition {
+      age = var.transcription_retention_days
+    }
+    action {
+      type = "Delete"
+    }
+  }
+
+  depends_on = [module.project_services]
+}
+
+resource "google_storage_bucket_iam_member" "runtime_transcription" {
+  count = var.enable_phone_dialin ? 1 : 0
+
+  bucket = google_storage_bucket.transcription[0].name
+  role   = "roles/storage.objectAdmin"
+  member = "serviceAccount:${module.iam.emails["runtime"]}"
+}
+
+resource "google_project_iam_member" "runtime_speech_client" {
+  count = var.enable_phone_dialin ? 1 : 0
+
+  project = var.project_id
+  role    = "roles/speech.client"
+  member  = "serviceAccount:${module.iam.emails["runtime"]}"
 }
 
 module "service" {
@@ -335,6 +399,13 @@ resource "terraform_data" "mode_guard" {
     precondition {
       condition     = var.mode != "PILOT" || try(var.app_env["ORCA_PILOT_ORGANIZER_ALLOWLIST"], "") != ""
       error_message = "PILOT mode requires app_env.ORCA_PILOT_ORGANIZER_ALLOWLIST."
+    }
+    precondition {
+      condition = !var.enable_phone_dialin || (
+        can(regex("^AC[0-9a-f]{32}$", try(var.app_env["ORCA_TWILIO_ACCOUNT_SID"], ""))) &&
+        can(regex("^\\+[1-9][0-9]{7,14}$", try(var.app_env["ORCA_TWILIO_FROM_NUMBER"], "")))
+      )
+      error_message = "enable_phone_dialin requires app_env.ORCA_TWILIO_ACCOUNT_SID (AC...) and ORCA_TWILIO_FROM_NUMBER (E.164)."
     }
   }
 }

@@ -168,6 +168,7 @@ class GoogleApiClient:
         params: Mapping[str, Any] | None = None,
         json: Any = None,
         headers: Mapping[str, str] | None = None,
+        content: bytes | None = None,
     ) -> httpx.Response:
         refreshed = False
         attempt = 0
@@ -179,7 +180,7 @@ class GoogleApiClient:
             try:
                 response = await self._http.request(
                     method, url, params=params, json=json, headers=req_headers,
-                    timeout=self._timeout,
+                    content=content, timeout=self._timeout,
                 )
             except httpx.TransportError as exc:
                 if attempt >= self._max_retries:

@@ -317,6 +317,29 @@ docs, known limitations, outstanding dependencies, integration instructions).
 | Audit events | `audit_retention_days` (2190 ≈ 6 years), no transcript content |
 | Meet transcript entries at Google | deleted by Google 30 days after conference |
 
+## 11a. Phone dial-in transcript source (added after Phase E)
+
+For Workspace editions without Meet transcripts, ORCA AI can join by phone. The design is in
+`docs/PHONE_DIALIN.md`. The contracts it adds:
+- **Enums:** `JobType.PHONE_DIAL_IN | TRANSCRIBE_RECORDING | CHECK_TRANSCRIPTION`,
+  `TranscriptSourceKind.PHONE_STT`, `PhoneSessionStatus`, and the audit actions
+  `PHONE_CALL_*` / `RECORDING_DELETED`.
+- **Capability:** `Capabilities.join_by_phone` (False only in READ_ONLY).
+- **Ports:** `TelephonyClient`, `SpeechTranscriber` and `PhoneSessionRepository`
+  (`uow.phone_sessions`).
+- **Container:** `telephony` and `speech`. `transcripts` is wrapped by
+  `PhoneAwareTranscriptService`.
+- **Endpoints:** `POST /webhooks/twilio/call-status` and `POST /webhooks/twilio/recording`
+  (X-Twilio-Signature).
+- **Lifecycle:** no new states. The dial job moves SCHEDULED → IN_PROGRESS, and the finished
+  STT result moves SCHEDULED/IN_PROGRESS/AWAITING_TRANSCRIPT → TRANSCRIPT_READY, the same as
+  the Meet path. Whichever source is ready first wins.
+- **Idempotency keys:**
+  - `phone-dial:{instance}:{start_epoch}`;
+  - `transcribe:{RecordingSid}`;
+  - `check-stt:{instance}:{n}`;
+  - one `phone_sessions` row per instance, so each meeting is dialed at most once.
+
 ## 12. Future extensibility
 
 New capabilities are added as new modules that consume the same ports (AIProvider,

@@ -184,6 +184,8 @@ class SimEvent:
     recurrence: list[str] | None = None  # only meaningful for the master representation
     creator_email: str | None = None
     extra_private: dict[str, str] = field(default_factory=dict)
+    # Meet phone dial-in (tel URI, PIN, regionCode) — only for phone dial-in scenarios.
+    dial_in: tuple[str, str, str] | None = None
 
     def attendee(self, email_: str) -> SimAttendee | None:
         for a in self.attendees:
@@ -250,6 +252,9 @@ class SimEvent:
                     {"entryPointType": "more",
                      "uri": f"https://tel.meet/{self.meeting_code}?pin=1234567890123",
                      "pin": "1234567890123"},
+                    *([{"entryPointType": "phone", "uri": self.dial_in[0],
+                        "label": self.dial_in[0].removeprefix("tel:"), "pin": self.dial_in[1],
+                        "regionCode": self.dial_in[2]}] if self.dial_in else []),
                 ],
                 "conferenceSolution": {
                     "key": {"type": "hangoutsMeet"},

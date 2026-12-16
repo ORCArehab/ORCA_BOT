@@ -16,6 +16,9 @@ module "orca" {
   ai_key_secrets     = var.ai_key_secrets
   enable_vertex_ai   = var.enable_vertex_ai
 
+  enable_phone_dialin          = var.enable_phone_dialin
+  transcription_retention_days = var.transcription_retention_days
+
   cloudsql_connection_name = var.cloudsql_connection_name
   cloudsql_project_id      = var.cloudsql_project_id
   cloudsql_instance_name   = var.cloudsql_instance_name

@@ -62,3 +62,8 @@ output "service_env" {
   description = "Non-secret env vars set on the service (for review)."
   value       = local.service_env
 }
+
+output "transcription_bucket" {
+  description = "Private bucket for phone dial-in audio + Speech-to-Text results (null when disabled)."
+  value       = var.enable_phone_dialin ? google_storage_bucket.transcription[0].name : null
+}

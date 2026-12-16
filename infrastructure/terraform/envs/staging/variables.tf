@@ -118,3 +118,15 @@ variable "enable_uptime_check" {
   type        = bool
   default     = false
 }
+
+variable "enable_phone_dialin" {
+  description = "Phone dial-in transcriber (Twilio + Google Speech-to-Text). See docs/PHONE_DIALIN.md."
+  type        = bool
+  default     = false
+}
+
+variable "transcription_retention_days" {
+  description = "Days before audio/transcription objects are deleted by the bucket lifecycle."
+  type        = number
+  default     = 7
+}
