@@ -12,10 +12,15 @@ github_repository = "REPLACE_OWNER/REPLACE_REPO"
 ai_key_secrets   = [] # only providers with a signed BAA/contract (docs/AI_PROVIDERS.md)
 enable_vertex_ai = false
 
-# Phone dial-in transcriber (Business Starter has no Meet transcripts). Verify the Twilio and
-# Google Cloud BAAs first. Requires ORCA_TWILIO_ACCOUNT_SID / ORCA_TWILIO_FROM_NUMBER below.
+# Phone dial-in transcriber (Business Starter has no Meet transcripts). Verify the carrier's
+# and Google Cloud's BAAs first. RingCentral needs phone_agent_image; Twilio instead needs
+# ORCA_TWILIO_ACCOUNT_SID / ORCA_TWILIO_FROM_NUMBER in app_env.
 enable_phone_dialin          = false
 transcription_retention_days = 7
+# Phone dial-in carrier (docs/PHONE_DIALIN.md). RingCentral: build phone-agent/ and pin it.
+phone_provider    = "ringcentral"
+phone_agent_image = "" # e.g. us-west1-docker.pkg.dev/<project>/orca-ai/phone-agent@sha256:<digest>
+phone_agent_zone  = "us-west1-b"
 
 app_env = {
   ORCA_AI_PROVIDER               = "mock"

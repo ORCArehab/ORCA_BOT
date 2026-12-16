@@ -260,7 +260,7 @@ variable "enable_uptime_check" {
 
 # ---------------------------------------------------------------- phone dial-in transcription
 variable "enable_phone_dialin" {
-  description = "Phone dial-in transcriber (Twilio + Speech-to-Text): enables speech/storage APIs, creates the private transcription bucket, the twilio-auth-token secret container and the runtime grants. Requires verified BAAs before real meetings."
+  description = "Phone dial-in transcriber (RingCentral phone agent or Twilio, + Speech-to-Text): enables the APIs, creates the private transcription bucket, the provider's secret container and the grants. Requires verified BAAs before real meetings."
   type        = bool
   default     = false
 }
@@ -279,4 +279,31 @@ variable "speech_location" {
   description = "Speech-to-Text v2 location (us | eu | global | a region supporting the model)."
   type        = string
   default     = "us"
+}
+
+variable "phone_provider" {
+  description = "Carrier for the phone dial-in: ringcentral (phone-agent VM + RingEX SIP device) or twilio."
+  type        = string
+  default     = "ringcentral"
+  validation {
+    condition     = contains(["ringcentral", "twilio"], var.phone_provider)
+    error_message = "phone_provider must be ringcentral or twilio."
+  }
+}
+
+variable "phone_agent_image" {
+  description = "RingCentral phone-agent container image, pinned by digest (built from phone-agent/)."
+  type        = string
+  default     = ""
+}
+
+variable "phone_agent_zone" {
+  description = "Zone for the phone-agent VM (must be in var.region)."
+  type        = string
+  default     = "us-west1-b"
+}
+
+variable "phone_agent_machine_type" {
+  type    = string
+  default = "e2-small"
 }

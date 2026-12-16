@@ -59,6 +59,8 @@ def check_sid(value: str, prefix: str) -> str:
 class TwilioTelephonyClient:
     """Implements ``app.domain.ports.TelephonyClient``."""
 
+    provider = "twilio"
+
     def __init__(self, *, http: httpx.AsyncClient, secrets: SecretProvider, account_sid: str,
                  auth_token_secret_name: str, from_number: str,
                  api_base: str = "https://api.twilio.com",
@@ -114,7 +116,7 @@ class TwilioTelephonyClient:
     # ------------------------------------------------------------------ port
     async def place_call(self, *, to: str, send_digits: str, twiml: str,
                          time_limit_seconds: int, status_callback: str,
-                         recording_callback: str) -> str:
+                         recording_callback: str, call_key: str | None = None) -> str:
         data = [
             ("To", to), ("From", self._from), ("Twiml", twiml), ("SendDigits", send_digits),
             ("TimeLimit", str(int(time_limit_seconds))),

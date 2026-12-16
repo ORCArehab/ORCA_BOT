@@ -329,13 +329,20 @@ For Workspace editions without Meet transcripts, ORCA AI can join by phone. The 
   (`uow.phone_sessions`).
 - **Container:** `telephony` and `speech`. `transcripts` is wrapped by
   `PhoneAwareTranscriptService`.
-- **Endpoints:** `POST /webhooks/twilio/call-status` and `POST /webhooks/twilio/recording`
-  (X-Twilio-Signature).
+- **Providers:** `ORCA_PHONE_PROVIDER=ringcentral` (default) publishes dial orders to Pub/Sub
+  for the phone agent (`phone-agent/`, a Compute Engine VM). `twilio` calls Twilio's REST API.
+  `SpeechTranscriber.submit_uri` transcribes audio the agent already uploaded.
+- **Endpoints:**
+  - `POST /webhooks/ringcentral/events` (Google OIDC, agent service account only);
+  - `POST /webhooks/twilio/call-status` and `POST /webhooks/twilio/recording`
+    (X-Twilio-Signature).
 - **Lifecycle:** no new states. The dial job moves SCHEDULED → IN_PROGRESS, and the finished
   STT result moves SCHEDULED/IN_PROGRESS/AWAITING_TRANSCRIPT → TRANSCRIPT_READY, the same as
   the Meet path. Whichever source is ready first wins.
 - **Idempotency keys:**
   - `phone-dial:{instance}:{start_epoch}`;
+  - RingCentral `call_id` = uuid5(phone session), so retried publishes are de-duplicated by
+    the agent;
   - `transcribe:{RecordingSid}`;
   - `check-stt:{instance}:{n}`;
   - one `phone_sessions` row per instance, so each meeting is dialed at most once.

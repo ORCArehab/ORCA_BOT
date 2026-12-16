@@ -77,10 +77,22 @@ def test_send_digits_only_allows_dtmf():
         send_digits("{pin}#X", "1234")
 
 
-def test_settings_require_twilio_and_bucket_outside_mock():
+def test_settings_require_provider_config_and_bucket_outside_mock():
     with pytest.raises(ValueError, match="ORCA_TWILIO_ACCOUNT_SID"):
         Settings(_env_file=None, mode="READ_ONLY", environment="staging",
-                 phone_dialin_enabled=True)
+                 phone_dialin_enabled=True, phone_provider="twilio")
+    with pytest.raises(ValueError, match=r"ORCA_RINGCENTRAL_COMMAND_TOPIC.*AGENT_SERVICE_ACCOUNT"):
+        Settings(_env_file=None, mode="READ_ONLY", environment="staging",
+                 phone_dialin_enabled=True, transcription_bucket="b-transcripts")
+    rc = {"mode": "READ_ONLY", "environment": "staging", "phone_dialin_enabled": True,
+          "transcription_bucket": "b-transcripts",
+          "ringcentral_agent_service_account": "agent@p.iam.gserviceaccount.com"}
+    with pytest.raises(ValueError, match="projects/<p>/topics/<t>"):
+        Settings(_env_file=None, ringcentral_command_topic="phone-commands", **rc)
+    ok_rc = Settings(_env_file=None,
+                     ringcentral_command_topic="projects/orca-ai-staging/topics/orca-phone", **rc)
+    assert ok_rc.phone_provider == "ringcentral"
+    assert not ok_rc.twilio_account_sid
     ok = Settings(_env_file=None, mode="MOCK", phone_dialin_enabled=True)
     assert ok.phone_dialin_sensitivities == ["STANDARD", "CONFIDENTIAL"]
     s = Settings(_env_file=None, phone_dialin_sensitivities="STANDARD,CLINICAL",

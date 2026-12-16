@@ -51,7 +51,8 @@ PHONE_READY_FROM = frozenset({S.SCHEDULED, S.IN_PROGRESS, S.AWAITING_TRANSCRIPT}
 INACTIVE = frozenset({S.CANCELLED, S.SKIPPED, S.COMPLETED})
 STATUS_CALLBACK_PATH = "/webhooks/twilio/call-status"
 RECORDING_CALLBACK_PATH = "/webhooks/twilio/recording"
-_RECORDING_SID_RE = re.compile(r"^RE[0-9a-f]{32}$")
+# Twilio RecordingSid (RE...) or a RingCentral phone-agent recording id (rr...).
+_RECORDING_SID_RE = re.compile(r"^(RE|rr)[0-9a-f]{32}$")
 MIN_CALL_SECONDS = 120
 
 
@@ -192,6 +193,7 @@ async def handle_phone_dial_in(ctx: JobContext) -> None:
         session, _ = await uow.phone_sessions.create(iid)
         if session.status != P.PENDING:
             return
+        call_key = str(session.id)
         session.status = P.DIALING
         session.error_code = None
         await commit(uow)
@@ -208,7 +210,7 @@ async def handle_phone_dial_in(ctx: JobContext) -> None:
             to=event.dial_in_number, send_digits=digits, twiml=twiml,
             time_limit_seconds=limit,
             status_callback=callback_url(c, STATUS_CALLBACK_PATH),
-            recording_callback=callback_url(c, RECORDING_CALLBACK_PATH))
+            recording_callback=callback_url(c, RECORDING_CALLBACK_PATH), call_key=call_key)
     except TelephonyOutcomeUnknown:
         await _set_session(c, iid, P.UNCONFIRMED, error_code="call_outcome_unknown",
                            audit=AuditAction.PHONE_CALL_FAILED)
@@ -250,7 +252,7 @@ async def _delete_twilio_recording(c: Container, iid: UUID, recording_sid: str) 
     try:
         await c.telephony.delete_recording(recording_sid)
     except OrcaError as exc:
-        logger.warning("twilio recording delete failed; will retry",
+        logger.warning("provider recording delete failed; will retry",
                        extra={"meeting_instance_id": str(iid), "error_code": exc.code})
         return False
     async with c.uow_factory() as uow:
@@ -259,7 +261,7 @@ async def _delete_twilio_recording(c: Container, iid: UUID, recording_sid: str) 
             session.recording_deleted = True
             await append_audit(uow, c.clock, AuditAction.RECORDING_DELETED,
                                instance_id=session.meeting_instance_id, target=recording_sid,
-                               details={"location": "twilio"})
+                               details={"location": c.telephony.provider})
             await commit(uow)
     return True
 
@@ -282,6 +284,7 @@ async def handle_transcribe_recording(ctx: JobContext) -> None:
             await commit(uow)
             return
         inactive = inst is None or inst.deleted_at is not None or state_of(inst) in INACTIVE
+        stored_audio = session.audio_uri  # RingCentral: the agent already uploaded it
         if inactive:
             session.status = P.FAILED
             session.error_code = "meeting_inactive"
@@ -289,15 +292,20 @@ async def handle_transcribe_recording(ctx: JobContext) -> None:
 
     if inactive:  # cancelled/skipped meanwhile: do not transcribe, just delete the audio
         await _delete_twilio_recording(c, iid, recording_sid)
+        await _delete_audio(c, iid, stored_audio)
         return
 
-    audio, content_type = await c.telephony.download_recording(recording_sid)
-    ext = "wav" if content_type == "audio/wav" else "mp3"
-    try:
-        job = await c.speech.submit(object_name=f"{iid}/{recording_sid}.{ext}", audio=audio,
-                                    content_type=content_type)
-    finally:
-        del audio
+    if stored_audio:
+        job = await c.speech.submit_uri(audio_uri=stored_audio,
+                                        object_name=f"{iid}/{recording_sid}")
+    else:
+        audio, content_type = await c.telephony.download_recording(recording_sid)
+        ext = "wav" if content_type == "audio/wav" else "mp3"
+        try:
+            job = await c.speech.submit(object_name=f"{iid}/{recording_sid}.{ext}",
+                                        audio=audio, content_type=content_type)
+        finally:
+            del audio
 
     async with c.uow_factory() as uow:
         session = await uow.phone_sessions.get_for_instance(iid, for_update=True)
@@ -313,7 +321,7 @@ async def handle_transcribe_recording(ctx: JobContext) -> None:
             run_after=c.clock.now() + timedelta(seconds=max(5, c.settings.speech_poll_seconds)))
         await commit(uow)
 
-    # The private bucket now holds the audio: remove Twilio's copy right away.
+    # The private bucket now holds the audio: remove the provider's copy right away.
     await _delete_twilio_recording(c, iid, recording_sid)
 
 

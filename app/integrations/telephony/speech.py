@@ -176,6 +176,16 @@ class GoogleSpeechTranscriber:
 
     async def submit(self, *, object_name: str, audio: bytes, content_type: str) -> SpeechJob:
         audio_uri = await self._upload(f"audio/{object_name}", audio, content_type)
+        return await self._start(audio_uri, object_name)
+
+    async def submit_uri(self, *, audio_uri: str, object_name: str) -> SpeechJob:
+        bucket, name = parse_gs_uri(audio_uri)
+        if bucket != self._bucket or not name.startswith("audio/"):
+            raise ConfigurationError("audio must be in the transcription bucket under audio/")
+        self._check_object(name)
+        return await self._start(audio_uri, object_name)
+
+    async def _start(self, audio_uri: str, object_name: str) -> SpeechJob:
         prefix = f"gs://{self._bucket}/stt/{self._check_object(object_name)}/"
         url = (f"{speech_host(self._location)}/v2/projects/{self._project}/locations/"
                f"{self._location}/recognizers/_:batchRecognize")

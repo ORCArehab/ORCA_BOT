@@ -28,6 +28,8 @@ class TelephonyBundle:
 
 
 class DisabledTelephony:
+    provider = "disabled"
+
     async def place_call(self, **_: object) -> str:
         raise ModeViolation("phone dial-in is disabled")
 
@@ -47,6 +49,9 @@ class DisabledTelephony:
 
 class DisabledSpeech:
     async def submit(self, *, object_name: str, audio: bytes, content_type: str) -> SpeechJob:
+        raise ModeViolation("phone dial-in is disabled")
+
+    async def submit_uri(self, *, audio_uri: str, object_name: str) -> SpeechJob:
         raise ModeViolation("phone dial-in is disabled")
 
     async def poll(self, operation_name: str) -> SpeechJobStatus:
@@ -70,15 +75,29 @@ def build_telephony(settings: Settings, *, secrets: SecretProvider, clock: Clock
     from app.integrations.google_chat.auth import AdcChatAppCredentials
     from app.integrations.google_common.client import GoogleApiClient
     from app.integrations.telephony.speech import CLOUD_PLATFORM_SCOPE, GoogleSpeechTranscriber
-    from app.integrations.telephony.twilio import TwilioTelephonyClient
 
-    telephony = TwilioTelephonyClient(
-        http=http, secrets=secrets, account_sid=settings.twilio_account_sid,
-        auth_token_secret_name=settings.twilio_auth_token_secret_name,
-        from_number=settings.twilio_from_number, api_base=settings.twilio_api_base)
-    adc = AdcChatAppCredentials((CLOUD_PLATFORM_SCOPE,), clock=clock)
+    adc_api = GoogleApiClient(http, AdcChatAppCredentials((CLOUD_PLATFORM_SCOPE,), clock=clock))
+    telephony: TelephonyClient
+    if settings.phone_provider == "ringcentral":
+        from app.integrations.telephony.ringcentral import (
+            PubSubPublisher,
+            RingCentralTelephonyClient,
+        )
+
+        telephony = RingCentralTelephonyClient(
+            publish=PubSubPublisher(adc_api, settings.ringcentral_command_topic), clock=clock,
+            announcement=settings.phone_announcement,
+            announce_delay_seconds=settings.phone_announce_delay_seconds,
+            command_ttl_seconds=settings.ringcentral_command_ttl_seconds)
+    else:
+        from app.integrations.telephony.twilio import TwilioTelephonyClient
+
+        telephony = TwilioTelephonyClient(
+            http=http, secrets=secrets, account_sid=settings.twilio_account_sid,
+            auth_token_secret_name=settings.twilio_auth_token_secret_name,
+            from_number=settings.twilio_from_number, api_base=settings.twilio_api_base)
     speech = GoogleSpeechTranscriber(
-        GoogleApiClient(http, adc), project=settings.effective_speech_project,
+        adc_api, project=settings.effective_speech_project,
         location=settings.speech_location, model=settings.speech_model,
         language_codes=list(settings.speech_language_codes),
         bucket=settings.transcription_bucket, diarization=settings.speech_diarization,

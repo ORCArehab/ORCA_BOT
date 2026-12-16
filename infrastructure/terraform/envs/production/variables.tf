@@ -130,3 +130,21 @@ variable "transcription_retention_days" {
   type        = number
   default     = 7
 }
+
+variable "phone_provider" {
+  description = "ringcentral (phone-agent VM + RingEX SIP device) or twilio."
+  type        = string
+  default     = "ringcentral"
+}
+
+variable "phone_agent_image" {
+  description = "Phone-agent image pinned by digest (REGION-docker.pkg.dev/...@sha256:...)."
+  type        = string
+  default     = ""
+}
+
+variable "phone_agent_zone" {
+  description = "Zone for the phone-agent VM, inside var.region."
+  type        = string
+  default     = "us-west1-b"
+}

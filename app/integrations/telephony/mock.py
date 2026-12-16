@@ -64,6 +64,7 @@ class PlacedCall:
 class MockTelephony:
     """``TelephonyClient`` fake. ``fail_next`` makes the next ``place_call`` raise it."""
 
+    provider: str = "mock"
     auth_token: str = MOCK_TWILIO_AUTH_TOKEN
     calls: list[PlacedCall] = field(default_factory=list)
     recordings: dict[str, bytes] = field(default_factory=dict)
@@ -76,7 +77,7 @@ class MockTelephony:
 
     async def place_call(self, *, to: str, send_digits: str, twiml: str,
                          time_limit_seconds: int, status_callback: str,
-                         recording_callback: str) -> str:
+                         recording_callback: str, call_key: str | None = None) -> str:
         if self.fail_next is not None:
             exc, self.fail_next = self.fail_next, None
             raise exc
@@ -126,6 +127,17 @@ class MockSpeech:
     async def submit(self, *, object_name: str, audio: bytes, content_type: str) -> SpeechJob:
         audio_uri = f"gs://{self.bucket}/audio/{object_name}"
         self.objects[audio_uri] = audio
+        prefix = f"gs://{self.bucket}/stt/{object_name}/"
+        name = f"projects/mock/locations/us/operations/op{next(self._ids)}"
+        self.operations[name] = {"polls": 0, "prefix": prefix}
+        return SpeechJob(operation_name=name, audio_uri=audio_uri, output_uri_prefix=prefix)
+
+    async def submit_uri(self, *, audio_uri: str, object_name: str) -> SpeechJob:
+        if not audio_uri.startswith(f"gs://{self.bucket}/audio/"):
+            from app.core.exceptions import ConfigurationError
+
+            raise ConfigurationError("audio must be in the transcription bucket under audio/")
+        self.objects.setdefault(audio_uri, MOCK_AUDIO)
         prefix = f"gs://{self.bucket}/stt/{object_name}/"
         name = f"projects/mock/locations/us/operations/op{next(self._ids)}"
         self.operations[name] = {"polls": 0, "prefix": prefix}

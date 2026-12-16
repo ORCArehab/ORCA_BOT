@@ -9,8 +9,9 @@ Safety defaults: MOCK mode, delivery disabled, no external AI, synthetic data on
 
 from __future__ import annotations
 
+import re
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -29,6 +30,8 @@ def _split_csv(value: object) -> object:
         return [v.strip() for v in value.split(",") if v.strip()]
     return value
 
+
+_PUBSUB_TOPIC_RE = r"projects/[a-z][a-z0-9-]{4,28}[a-z0-9]/topics/[A-Za-z][\w.~+%-]{2,254}"
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -184,6 +187,15 @@ class Settings(BaseSettings):
     # The bot dials the Meet phone number + PIN, announces itself, records the call (Twilio)
     # and transcribes it with Google Cloud Speech-to-Text. Off by default outside MOCK.
     phone_dialin_enabled: bool = False
+    # Which carrier places the call: "ringcentral" (the phone agent, phone-agent/, using a
+    # RingEX extension's SIP credentials) or "twilio" (Programmable Voice REST).
+    phone_provider: Literal["ringcentral", "twilio"] = "ringcentral"
+    # RingCentral: the app publishes dial orders to this Pub/Sub topic; the phone agent pulls
+    # them (exactly-once subscription) and reports call events to /webhooks/ringcentral/events
+    # with a Google OIDC token from its own service account (allowlisted below).
+    ringcentral_command_topic: str = ""  # projects/<p>/topics/<t>
+    ringcentral_agent_service_account: str = ""
+    ringcentral_command_ttl_seconds: int = 300  # the agent drops older dial orders
     twilio_account_sid: str = ""  # not a secret (account identifier)
     # Secret Manager resource holding the Twilio auth token (or an API key secret).
     twilio_auth_token_secret_name: str = (
@@ -282,19 +294,28 @@ class Settings(BaseSettings):
         return self
 
     def _check_phone_settings(self) -> None:
-        missing = [name for name, value in (
-            ("ORCA_TWILIO_ACCOUNT_SID", self.twilio_account_sid),
-            ("ORCA_TWILIO_FROM_NUMBER", self.twilio_from_number),
-            ("ORCA_TRANSCRIPTION_BUCKET", self.transcription_bucket),
-        ) if not value]
-        if "PROJECT" in self.twilio_auth_token_secret_name:
+        required: list[tuple[str, str]] = [("ORCA_TRANSCRIPTION_BUCKET", self.transcription_bucket)]
+        if self.phone_provider == "twilio":
+            required += [("ORCA_TWILIO_ACCOUNT_SID", self.twilio_account_sid),
+                         ("ORCA_TWILIO_FROM_NUMBER", self.twilio_from_number)]
+        else:
+            required += [("ORCA_RINGCENTRAL_COMMAND_TOPIC", self.ringcentral_command_topic),
+                         ("ORCA_RINGCENTRAL_AGENT_SERVICE_ACCOUNT",
+                          self.ringcentral_agent_service_account)]
+        missing = [name for name, value in required if not value]
+        if self.phone_provider == "twilio" and "PROJECT" in self.twilio_auth_token_secret_name:
             missing.append("ORCA_TWILIO_AUTH_TOKEN_SECRET_NAME")
         if missing:
             raise ValueError(f"phone dial-in enabled but not configured: {', '.join(missing)}")
         if "{pin}" not in self.phone_send_digits_template:
             raise ValueError("ORCA_PHONE_SEND_DIGITS_TEMPLATE must contain {pin}")
-        if not self.twilio_api_base.startswith("https://"):
+        if self.phone_provider == "twilio" and not self.twilio_api_base.startswith("https://"):
             raise ValueError("ORCA_TWILIO_API_BASE must be https")
+        if self.phone_provider == "ringcentral":
+            if not re.fullmatch(_PUBSUB_TOPIC_RE, self.ringcentral_command_topic):
+                raise ValueError("ORCA_RINGCENTRAL_COMMAND_TOPIC must be projects/<p>/topics/<t>")
+            if not 60 <= self.ringcentral_command_ttl_seconds <= 900:
+                raise ValueError("ORCA_RINGCENTRAL_COMMAND_TTL_SECONDS must be 60..900")
         if not self.phone_dialin_allowed_prefixes:
             raise ValueError("ORCA_PHONE_DIALIN_ALLOWED_PREFIXES must not be empty")
 

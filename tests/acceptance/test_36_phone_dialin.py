@@ -37,6 +37,7 @@ PIN = "918273645"
 NUMBER = "tel:+1-650-555-0199"
 PHONE_SETTINGS: dict[str, Any] = {
     "phone_dialin_enabled": True,
+    "phone_provider": "twilio",
     "twilio_account_sid": "AC" + "0" * 32,
     "twilio_from_number": "+15550100000",
     "twilio_auth_token_secret_name":

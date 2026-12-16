@@ -94,6 +94,22 @@ jobs:
         run: |
           if [ -d tests/acceptance ]; then pytest tests/acceptance -q; else echo "no acceptance tests"; fi
 
+  phone-agent:
+    name: phone agent (RingCentral) · typecheck · tests · image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: typecheck + tests (node:22 container, no secrets, no network calls in tests)
+        run: |
+          docker run --rm -v "$PWD/phone-agent:/src:ro" node:22-slim sh -ec '
+            cp -r /src /work && cd /work && npm ci --no-audit --no-fund &&
+            npx tsc -p tsconfig.json --noEmit && node --test test/*.test.ts'
+      - name: build image (no push)
+        run: docker build -t orca-phone-agent:ci phone-agent
+
   docker:
     name: docker build (no push) + smoke
     runs-on: ubuntu-24.04

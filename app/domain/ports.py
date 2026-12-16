@@ -184,13 +184,18 @@ class TranscriptService(Protocol):
 
 
 class TelephonyClient(Protocol):
-    """Outbound PSTN calls (real: Twilio REST; mock: in-memory). Phone numbers, PINs and DTMF
-    strings are meeting-entry secrets: adapters never log them."""
+    """Outbound PSTN calls (real: Twilio REST or the RingCentral phone agent; mock: in-memory).
+    Phone numbers, PINs and DTMF strings are meeting-entry secrets: adapters never log them."""
+
+    provider: str  # "twilio" | "ringcentral" | "mock" | "disabled" (audit/log label)
 
     async def place_call(self, *, to: str, send_digits: str, twiml: str,
                          time_limit_seconds: int, status_callback: str,
-                         recording_callback: str) -> str:
-        """Create a recorded outbound call; returns the provider call id (CallSid).
+                         recording_callback: str, call_key: str | None = None) -> str:
+        """Create a recorded outbound call; returns the provider call id.
+        ``call_key`` is stable across retries of the same dial (adapters that support it make
+        the request idempotent); adapters may use their own callback endpoint instead of
+        ``status_callback``/``recording_callback``.
         Raises ExternalServiceError (retryable: the call was NOT created),
         TelephonyOutcomeUnknown (timeout: the call MAY exist; never retry) or OrcaError."""
         ...
@@ -216,6 +221,11 @@ class SpeechTranscriber(Protocol):
 
     async def submit(self, *, object_name: str, audio: bytes, content_type: str) -> SpeechJob:
         """Store the audio (deterministic object name => idempotent) and start a batch job."""
+        ...
+
+    async def submit_uri(self, *, audio_uri: str, object_name: str) -> SpeechJob:
+        """Start a batch job for audio already stored in the transcription bucket
+        (``gs://{bucket}/audio/...``, e.g. uploaded by the RingCentral phone agent)."""
         ...
 
     async def poll(self, operation_name: str) -> SpeechJobStatus: ...
