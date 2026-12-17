@@ -26,11 +26,17 @@ def listen_twiml(*, announcement: str, voice: str, announce_delay_seconds: int,
     return "".join(parts)
 
 
-def send_digits(template: str, pin: str) -> str:
-    """Build Twilio ``SendDigits`` ("w" = 0.5 s wait). Only digits, w, # and * survive."""
+def send_digits(template: str, pin: str, *, password: str | None = None,
+                password_template: str = "") -> str:
+    """Build Twilio ``SendDigits`` ("w" = 0.5 s wait). Only digits, w, # and * survive.
+    With ``password`` (RingCentral Video phone password), ``password_template`` is appended."""
     if not pin.isdigit():
         raise ValueError("PIN must be digits only")
     value = template.replace("{pin}", pin)
+    if password is not None:
+        if not password.isdigit() or "{password}" not in password_template:
+            raise ValueError("password must be digits and the template must hold {password}")
+        value += password_template.replace("{password}", password)
     if any(ch not in "0123456789wW#*" for ch in value):
         raise ValueError("send-digits template may contain only digits, w, # and *")
     return value

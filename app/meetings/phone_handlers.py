@@ -24,6 +24,7 @@ from uuid import UUID
 from app.core.exceptions import OrcaError, TelephonyOutcomeUnknown
 from app.domain.enums import (
     AuditAction,
+    ConferencePlatform,
     JobType,
     MeetingState,
     OperatingMode,
@@ -181,7 +182,12 @@ async def handle_phone_dial_in(ctx: JobContext) -> None:
             await commit(uow)
         return
     try:
-        digits = send_digits(c.settings.phone_send_digits_template, event.dial_in_pin)
+        if event.conference_platform == ConferencePlatform.RINGCENTRAL_VIDEO:
+            digits = send_digits(c.settings.phone_rcv_send_digits_template, event.dial_in_pin,
+                                 password=event.dial_in_password,
+                                 password_template=c.settings.phone_rcv_password_digits_template)
+        else:
+            digits = send_digits(c.settings.phone_send_digits_template, event.dial_in_pin)
     except ValueError as exc:
         raise InvalidJobPayload("invalid dial-in PIN or send-digits template") from exc
 

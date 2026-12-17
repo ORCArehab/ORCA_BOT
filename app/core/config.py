@@ -215,6 +215,11 @@ class Settings(BaseSettings):
     )
     # DTMF sent after the call connects ("w" = 0.5 s pause). {pin} is the meeting PIN.
     phone_send_digits_template: str = "wwwwwwww{pin}#"
+    # RingCentral Video dial-in: {pin} is the meeting ID. The trailing "#" skips the optional
+    # participant-ID prompt. When the invite has a numeric phone password,
+    # ``phone_rcv_password_digits_template`` ({password}) is appended. Verify live.
+    phone_rcv_send_digits_template: str = "wwwwwwww{pin}#wwwwww#"
+    phone_rcv_password_digits_template: str = "wwwwww{password}#"
     phone_join_offset_seconds: int = 60  # dial this long after the scheduled start
     phone_announce_delay_seconds: int = 8  # silence before the announcement (PIN entry)
     phone_announcement: str = (
@@ -309,6 +314,10 @@ class Settings(BaseSettings):
             raise ValueError(f"phone dial-in enabled but not configured: {', '.join(missing)}")
         if "{pin}" not in self.phone_send_digits_template:
             raise ValueError("ORCA_PHONE_SEND_DIGITS_TEMPLATE must contain {pin}")
+        if "{pin}" not in self.phone_rcv_send_digits_template:
+            raise ValueError("ORCA_PHONE_RCV_SEND_DIGITS_TEMPLATE must contain {pin}")
+        if "{password}" not in self.phone_rcv_password_digits_template:
+            raise ValueError("ORCA_PHONE_RCV_PASSWORD_DIGITS_TEMPLATE must contain {password}")
         if self.phone_provider == "twilio" and not self.twilio_api_base.startswith("https://"):
             raise ValueError("ORCA_TWILIO_API_BASE must be https")
         if self.phone_provider == "ringcentral":

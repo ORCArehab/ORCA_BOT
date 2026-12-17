@@ -42,7 +42,8 @@ Details: `docs/ARCHITECTURE.md`.
 
 **Phone dial-in transcription.** ORCA Rehab's Workspace edition (Business Starter) has no Meet
 transcripts, so ORCA AI can instead join an invited meeting **by phone**:
-1. It dials the Meet number and PIN, announces that it is recording, and stays silent.
+1. It dials the Meet number and PIN (or, for a RingCentral Video meeting, the dial-in number,
+   meeting ID and phone password), announces that it is recording, and stays silent.
 2. The call is placed through RingCentral by a small phone agent (`phone-agent/`) or,
    alternatively, through Twilio, and the audio is recorded.
 3. Google Cloud Speech-to-Text transcribes it, with speakers labelled "Speaker 1", "Speaker 2"

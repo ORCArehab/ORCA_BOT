@@ -56,7 +56,7 @@ _SENSITIVE_EXACT_KEYS: Final[frozenset[str]] = frozenset(
         "database_url", "dsn", "connection_string",
         # meeting-entry secrets (phone dial-in)
         "pin", "dial_in_pin", "send_digits", "senddigits", "access_code", "passcode",
-        "dial_in_number",
+        "dial_in_number", "dial_in_password",
         # content (meeting data / AI I/O / message bodies)
         "content", "contents", "transcript", "transcript_text", "transcripts", "segments",
         "entries", "text", "body", "html", "html_body", "text_body", "raw", "raw_body",

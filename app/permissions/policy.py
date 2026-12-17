@@ -25,6 +25,7 @@ from uuid import UUID
 
 from app.core.config import Settings
 from app.domain.enums import (
+    ConferencePlatform,
     DeliveryChannel,
     Environment,
     MeetingPermission,
@@ -219,8 +220,9 @@ class DefaultMeetingPolicy:
                 return _deny("Organizer is not in the pilot allowlist",
                              SkipReason.NOT_IN_PILOT_ALLOWLIST)
 
-        if not self._has_meet_conference(event):
-            return _deny("Event has no Google Meet conference", SkipReason.NO_CONFERENCE)
+        if not self._has_meet_conference(event) and not self._dialable_ringcentral_video(event):
+            return _deny("Event has no Google Meet conference (or dialable RingCentral Video)",
+                         SkipReason.NO_CONFERENCE)
 
         return _allow("Invitation accepted by policy")
 
@@ -228,6 +230,15 @@ class DefaultMeetingPolicy:
         return any(
             a.is_self or normalize_email(a.email) == self._bot_email for a in event.attendees
         )
+
+    def _dialable_ringcentral_video(self, event: CalendarEvent) -> bool:
+        """RingCentral Video is reachable only by phone: accept it only while phone dial-in is
+        on (the same gate as ``phone_handlers.phone_enabled``) and the invite is dialable."""
+        settings = self._settings
+        phone_on = capabilities_for(settings.mode).join_by_phone and (
+            settings.phone_dialin_enabled or settings.mode == OperatingMode.MOCK)
+        return bool(phone_on and event.conference_platform == ConferencePlatform.RINGCENTRAL_VIDEO
+                    and event.dial_in_number)
 
     @staticmethod
     def _has_meet_conference(event: CalendarEvent) -> bool:

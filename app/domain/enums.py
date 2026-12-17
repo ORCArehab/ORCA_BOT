@@ -39,10 +39,17 @@ class MeetingState(StrEnum):
     SKIPPED = "SKIPPED"
 
 
+class ConferencePlatform(StrEnum):
+    """Where the meeting happens. RingCentral Video is reachable only by phone dial-in."""
+
+    GOOGLE_MEET = "google_meet"
+    RINGCENTRAL_VIDEO = "ringcentral_video"
+
+
 class SkipReason(StrEnum):
     EXTERNAL_ORGANIZER = "EXTERNAL_ORGANIZER"
     NOT_IN_PILOT_ALLOWLIST = "NOT_IN_PILOT_ALLOWLIST"
-    NO_CONFERENCE = "NO_CONFERENCE"  # event has no Google Meet link
+    NO_CONFERENCE = "NO_CONFERENCE"  # no Google Meet link (nor a dialable RingCentral Video)
     NO_TRANSCRIPT = "NO_TRANSCRIPT"  # transcript never became available
     TRANSCRIPT_ACCESS_DENIED = "TRANSCRIPT_ACCESS_DENIED"
     BOT_DECLINED = "BOT_DECLINED"

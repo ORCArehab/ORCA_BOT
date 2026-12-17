@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import html
 import re
 from typing import Any
 from urllib.parse import urlparse
 
-from app.domain.enums import AttendeeResponse
+from app.domain.enums import AttendeeResponse, ConferencePlatform
 from app.domain.models import CalendarAttendee, CalendarEvent, EventAttachment
 from app.integrations.google_common.timeutil import parse_event_time, parse_rfc3339
 
@@ -121,6 +122,99 @@ def _dial_in(raw: dict[str, Any], region: str | None = None) -> tuple[str | None
     return number, pin
 
 
+# --- RingCentral Video (reachable only through phone dial-in) ---------------------------------
+# Two sources, both from the (internal) organizer's own invite: the RingCentral Google Calendar
+# add-on's conferenceData, or the invite text that RingCentral Video pastes into the
+# description/location. Only digits survive; the number must still pass the dial-prefix
+# allowlist at dial time, and nothing here is logged or persisted.
+_MAX_INVITE_TEXT = 20_000
+_TAG_RE = re.compile(r"<[^>]+>")
+_RCV_LINK_RE = re.compile(r"https://(?:[a-z0-9-]+\.)*ringcentral\.com/join/\d", re.IGNORECASE)
+# One-tap audio link, e.g. "+16504191505,,123456789#" (number, pauses, meeting ID, #).
+_ONE_TAP_RE = re.compile(r"(\+\d{8,15}),+(\d{4,16})#")
+_RCV_NUMBER_RE = re.compile(r"dial[- ]?in(?: numbers?)?\s*:?\s*(\+\d[\d ().-]{7,22}\d)",
+                            re.IGNORECASE)
+_RCV_ID_RE = re.compile(r"(?:meeting id|access code)\s*:?\s*(\d[\d -]{2,22}\d)", re.IGNORECASE)
+_RCV_PASSWORD_RE = re.compile(
+    r"(?:dial[- ]?in password|phone password|password)\s*:?\s*(\d[\d -]{2,22}\d)(?![\w])",
+    re.IGNORECASE)
+
+
+def _digits(value: str | None) -> str | None:
+    if not value:
+        return None
+    digits = re.sub(r"[\s#-]", "", value)
+    return digits if _PIN_RE.match(digits) else None
+
+
+def _is_rcv_uri(uri: str | None) -> bool:
+    host = (urlparse(uri).hostname or "") if uri else ""
+    return host == "ringcentral.com" or host.endswith(".ringcentral.com")
+
+
+def _rcv_conference_data(raw: dict[str, Any], region: str | None
+                         ) -> tuple[bool, str | None, str | None, str | None]:
+    """-> (is RingCentral Video, number, meeting ID, password) from add-on conferenceData."""
+    conf = raw.get("conferenceData")
+    if not isinstance(conf, dict):
+        return False, None, None, None
+    solution = conf.get("conferenceSolution") or {}
+    name = _str(solution.get("name")) if isinstance(solution, dict) else None
+    entry_points = [ep for ep in conf.get("entryPoints") or [] if isinstance(ep, dict)]
+    is_rcv = "ringcentral" in (name or "").lower() or any(
+        ep.get("entryPointType") == "video" and _is_rcv_uri(_str(ep.get("uri")))
+        for ep in entry_points)
+    if not is_rcv:
+        return False, None, None, None
+    candidates: list[tuple[str, str, str | None, str | None]] = []
+    for ep in entry_points:
+        if ep.get("entryPointType") != "phone":
+            continue
+        number = normalize_phone_number(_str(ep.get("uri")) or _str(ep.get("label")))
+        meeting_id = (_digits(_str(ep.get("pin"))) or _digits(_str(ep.get("accessCode")))
+                      or _digits(_str(ep.get("meetingCode"))))
+        password = _digits(_str(ep.get("password"))) or _digits(_str(ep.get("passcode")))
+        if number and meeting_id:
+            candidates.append((number, meeting_id, password, _str(ep.get("regionCode"))))
+    if not candidates:
+        return True, None, None, None
+    chosen = candidates[0]
+    if region:
+        chosen = next((c for c in candidates if c[3] and c[3].upper() == region.upper()), chosen)
+    return True, chosen[0], chosen[1], chosen[2]
+
+
+def _rcv_invite_text(raw: dict[str, Any]) -> tuple[bool, str | None, str | None, str | None]:
+    """-> (is RingCentral Video, number, meeting ID, password) from the invite text."""
+    parts = [_str(raw.get("description")), _str(raw.get("location"))]
+    text = html.unescape(_TAG_RE.sub("\n", "\n".join(p for p in parts if p)))[:_MAX_INVITE_TEXT]
+    if not _RCV_LINK_RE.search(text):
+        return False, None, None, None
+    number: str | None = None
+    meeting_id: str | None = None
+    tap = _ONE_TAP_RE.search(text)
+    if tap:
+        number, meeting_id = normalize_phone_number(tap.group(1)), _digits(tap.group(2))
+    if number is None or meeting_id is None:
+        num_match, id_match = _RCV_NUMBER_RE.search(text), _RCV_ID_RE.search(text)
+        number = normalize_phone_number(num_match.group(1)) if num_match else None
+        meeting_id = _digits(id_match.group(1)) if id_match else None
+    pw_match = _RCV_PASSWORD_RE.search(text)
+    password = _digits(pw_match.group(1)) if pw_match else None
+    if number is None or meeting_id is None:
+        return True, None, None, None
+    return True, number, meeting_id, password
+
+
+def _ringcentral_video(raw: dict[str, Any], region: str | None
+                       ) -> tuple[bool, str | None, str | None, str | None]:
+    found, number, meeting_id, password = _rcv_conference_data(raw, region)
+    if found and number and meeting_id:
+        return found, number, meeting_id, password
+    text_found, number, meeting_id, password = _rcv_invite_text(raw)
+    return found or text_found, number, meeting_id, password
+
+
 def _attachments(raw: dict[str, Any]) -> tuple[EventAttachment, ...]:
     out: list[EventAttachment] = []
     for a in raw.get("attachments") or []:
@@ -156,6 +250,13 @@ def normalize_event(raw: dict[str, Any], *, bot_email: str | None = None) -> Cal
     )
     code, uri, conference_id = _conference(raw)
     dial_number, dial_pin = _dial_in(raw, "US")
+    dial_password: str | None = None
+    platform: ConferencePlatform | None = None
+    if code or uri:
+        platform = ConferencePlatform.GOOGLE_MEET
+    else:  # no Meet link: a RingCentral Video meeting is joined by phone only
+        is_rcv, dial_number, dial_pin, dial_password = _ringcentral_video(raw, "US")
+        platform = ConferencePlatform.RINGCENTRAL_VIDEO if is_rcv else None
     organizer_raw = raw.get("organizer")
     creator_raw = raw.get("creator")
     organizer: dict[str, Any] = organizer_raw if isinstance(organizer_raw, dict) else {}
@@ -181,8 +282,10 @@ def normalize_event(raw: dict[str, Any], *, bot_email: str | None = None) -> Cal
         meeting_code=code,
         meet_uri=uri,
         conference_id=conference_id,
+        conference_platform=platform,
         dial_in_number=dial_number,
         dial_in_pin=dial_pin,
+        dial_in_password=dial_password,
         attachments=_attachments(raw),
         updated=parse_rfc3339(raw.get("updated")),
         sequence=sequence,

@@ -52,9 +52,10 @@ async def handle_calendar_sync(ctx: JobContext) -> None:
         for event in result.events:
             await ctx.enqueuer.enqueue(
                 uow, JobType.PROCESS_INVITATION, key_invitation(event),
-                # The dial-in PIN is a meeting-entry secret: never persisted in job payloads
-                # (PHONE_DIAL_IN re-reads it from Calendar at dial time).
-                payload={"event": event.model_dump(mode="json", exclude={"dial_in_pin"})},
+                # The dial-in PIN/password are meeting-entry secrets: never persisted in job
+                # payloads (PHONE_DIAL_IN re-reads them from Calendar at dial time).
+                payload={"event": event.model_dump(
+                    mode="json", exclude={"dial_in_pin", "dial_in_password"})},
             )
         if result.next_sync_token:
             await uow.subscriptions.save_sync_token(CALENDAR_WATCH_KIND, target,
@@ -77,7 +78,8 @@ def tombstone_event(event: CalendarEvent) -> CalendarEvent:
         "summary": None, "organizer_email": None, "creator_email": None, "attendees": (),
         "start": None, "end": None, "original_start_time": None, "meet_space_name": None,
         "meeting_code": None, "meet_uri": None, "conference_id": None, "attachments": (),
-        "dial_in_number": None, "dial_in_pin": None,
+        "conference_platform": None, "dial_in_number": None, "dial_in_pin": None,
+        "dial_in_password": None,
     })
 
 

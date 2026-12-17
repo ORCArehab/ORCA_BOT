@@ -4,6 +4,7 @@ ORCA Rehab's Google Workspace edition (Business Starter) does not include Google
 transcripts. With phone dial-in turned on, ORCA AI joins invited meetings **by phone**, like a
 participant who dialed in:
 1. It calls the meeting's dial-in number, enters the PIN and announces that it is recording.
+   This works for **Google Meet** and for **RingCentral Video** meetings (see below).
 2. It records the call while staying silent.
 3. **Google Cloud Speech-to-Text** transcribes the recording.
 4. The transcript goes through the usual analysis → review → Gmail/Chat pipeline.
@@ -175,9 +176,40 @@ The agent logs to Cloud Logging under the VM. Look for `SIP device registered`, 
       Speech-to-Text can't read the audio or write results, grant its service agent
       (`service-<project-number>@gcp-sa-speech.iam.gserviceaccount.com`)
       `storage.objectAdmin` on the bucket.
+- [ ] **RingCentral Video.** Repeat with a synthetic RingCentral Video meeting (no Meet link). The
+      call gets past the meeting ID, participant ID and password prompts, and the bot is
+      admitted. If a host must admit phone callers, note it.
 - [ ] **Hang-up.** The call ends when everyone leaves, or at the time limit.
 - [ ] **Cleanup.** No file is left in `/var/lib/orca-phone/calls`, and `audio/` in the bucket
       is empty after transcription.
+
+## RingCentral Video meetings
+
+An invite with no Google Meet link is treated as a RingCentral Video meeting when it has a
+RingCentral Video conference (the RingCentral Google Calendar add-on) or a
+`https://*.ringcentral.com/join/...` link in its description or location. The bot accepts it
+**only while phone dial-in is on**; otherwise it is skipped (`NO_CONFERENCE`), as before. The
+same organizer and policy checks apply.
+
+Where the dial-in data comes from, in this order:
+1. The add-on's `conferenceData` phone entry points: the number, the meeting ID
+   (`pin` / `accessCode` / `meetingCode`) and the password (`password` / `passcode`),
+   preferring the `US` region.
+2. The invite text: the one-tap line (`+16504191505,,<meeting ID>#`), otherwise
+   `Dial-in number:` and `Meeting ID:` / `Access code:`. A numeric `Password:` /
+   `Dial-in password:` is used as the phone password; a non-numeric one is ignored.
+
+The keys pressed are `ORCA_PHONE_RCV_SEND_DIGITS_TEMPLATE` (default `wwwwwwww{pin}#wwwwww#`:
+meeting ID, then `#` to skip the participant ID), followed by
+`ORCA_PHONE_RCV_PASSWORD_DIGITS_TEMPLATE` (`wwwwww{password}#`) when there is a password.
+**The prompt order and timing have not been verified live.** Check them on the first test
+call, and adjust the templates if needed. The number must still match
+`ORCA_PHONE_DIALIN_ALLOWED_PREFIXES`. The meeting ID and password are handled like the Meet
+PIN: never logged, never stored, and read again from Calendar at dial time.
+
+Only invites on the bot's **Google Calendar** are seen. A RingCentral Video meeting created in
+the RingCentral app must still invite orcabot@orcarehab.com by email, so it lands on that
+calendar.
 
 ## Known limitations
 
