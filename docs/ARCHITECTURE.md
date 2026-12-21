@@ -147,7 +147,8 @@ Capability matrix: `app/domain/modes.py` (authoritative, regression-tested).
 Default is **MOCK**. `Settings` refuses PRODUCTION without `ORCA_PRODUCTION_ENABLED=true`
 and `ORCA_ENVIRONMENT=production`; PILOT requires an organizer allowlist; PREVIEW/PILOT force
 manual approval. Outside PRODUCTION, the **real-data guard** skips any meeting not marked
-synthetic (private extended property `orca_synthetic=true`) unless
+synthetic (shared or private extended property `orca_synthetic=true`; organizers set it
+as *shared*, since private properties never reach the bot's copy) unless
 `ORCA_ALLOW_REAL_MEETING_DATA=true` **and** mode is PILOT. Delivery requires
 `ORCA_DELIVERY_ENABLED=true` AND a mode with `external_delivery`.
 

@@ -230,13 +230,23 @@ def _attachments(raw: dict[str, Any]) -> tuple[EventAttachment, ...]:
 
 
 def _is_synthetic(raw: dict[str, Any]) -> bool:
+    """True when ``orca_synthetic=true`` is a shared OR private extended property.
+
+    Private extended properties exist only on the calendar copy they were written to, so a
+    marker the organizer sets privately never reaches the bot's copy of the event. Shared
+    properties are copied to every attendee's calendar: that is how a test organizer marks a
+    meeting synthetic. Private is still honoured (e.g. set on the bot's own copy).
+    """
     ext = raw.get("extendedProperties")
     if not isinstance(ext, dict):
         return False
-    private = ext.get("private")
-    if not isinstance(private, dict):
-        return False
-    return str(private.get(SYNTHETIC_PROPERTY, "")).strip().lower() == "true"
+    for scope in ("shared", "private"):
+        props = ext.get(scope)
+        if isinstance(props, dict) and (
+            str(props.get(SYNTHETIC_PROPERTY, "")).strip().lower() == "true"
+        ):
+            return True
+    return False
 
 
 def normalize_event(raw: dict[str, Any], *, bot_email: str | None = None) -> CalendarEvent:

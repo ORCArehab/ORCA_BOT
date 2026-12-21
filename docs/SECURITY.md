@@ -71,7 +71,7 @@ Google; it requires an allowlisted provider (Settings + config guard) and a sign
 | T11 | Secrets in logs / errors (I) | Recursive key + pattern redaction on every log record (A1 formatter) and audit detail; exception messages never contain values; Secret Manager provider never logs payloads | `redaction.py`, `secrets.py` |
 | T12 | PHI in logs (I) | Content keys (`transcript`, `text`, `body`, `prompt`, `summary`, …) dropped; SSN/phone/labelled DOB/MRN scrubbed; emails partially masked in logs | `redaction.py` |
 | T13 | Audit tampering / loss (R) | Append-only table, own transaction, mirrored to Cloud Logging (`orca.audit`); failures logged at ERROR; no content in audit | `audit/service.py` |
-| T14 | Accidental real-data processing in dev (I) | Real-data guard: outside PRODUCTION only `orca_synthetic=true` events, unless `allow_real_meeting_data` AND PILOT | `evaluate_invitation` |
+| T14 | Accidental real-data processing in dev (I) | Real-data guard: outside PRODUCTION only `orca_synthetic=true` (shared or private extended property) events, unless `allow_real_meeting_data` AND PILOT | `evaluate_invitation` |
 | T15 | Accidental external sends (I) | Mode matrix (regression-tested) + `delivery_enabled` kill switch + config guard (delivery outside PILOT/PRODUCTION is a fatal finding) | `domain/modes.py`, `config_guard.py` |
 | T16 | Terminated employee retains access (E) | Directory `active=False` denies API auth, meeting access (even organizer), recipients, invitations | policy + auth |
 | T17 | Privileged role overreach (E) | ADMIN/IT get MANAGE (status/retry) only; ADMIN may view/approve STANDARD summaries only; HR role grants nothing automatically | `check_meeting_access`, `rbac.py` |

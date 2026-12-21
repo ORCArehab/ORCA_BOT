@@ -108,7 +108,8 @@ class CalendarEvent(Frozen):
     dial_in_password: str | None = None  # digits only (RingCentral Video phone password)
     updated: datetime | None = None
     sequence: int = 0
-    # Development guard: event carries private extended property orca_synthetic=true
+    # Development guard: event carries extended property orca_synthetic=true (shared, so it
+    # reaches the bot's calendar copy; private also accepted)
     is_synthetic: bool = False
 
     @property
