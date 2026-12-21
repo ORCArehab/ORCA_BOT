@@ -16,12 +16,14 @@ locals {
 }
 
 resource "google_cloud_run_v2_service" "this" {
-  project             = var.project_id
-  name                = var.service_name
-  location            = var.region
-  ingress             = "INGRESS_TRAFFIC_ALL"
-  deletion_protection = var.deletion_protection
-  labels              = var.labels
+  project  = var.project_id
+  name     = var.service_name
+  location = var.region
+  ingress  = "INGRESS_TRAFFIC_ALL"
+  # Public without an allUsers binding (see "Public access" below).
+  invoker_iam_disabled = var.allow_unauthenticated
+  deletion_protection  = var.deletion_protection
+  labels               = var.labels
 
   template {
     service_account                  = var.service_account_email
@@ -139,16 +141,10 @@ resource "google_cloud_run_v2_service_iam_member" "invokers" {
   member   = each.value
 }
 
-# Required for Calendar push + Chat app events (see header). App-level auth on every route.
-resource "google_cloud_run_v2_service_iam_member" "public" {
-  count = var.allow_unauthenticated ? 1 : 0
-
-  project  = var.project_id
-  location = var.region
-  name     = google_cloud_run_v2_service.this.name
-  role     = "roles/run.invoker"
-  member   = "allUsers"
-}
+# Public access (required for Calendar push + Chat app events, see header) is granted with
+# `invoker_iam_disabled` on the service, not an `allUsers` run.invoker binding: the
+# organization's domain-restricted-sharing policy (iam.allowedPolicyMemberDomains) rejects
+# allUsers. Same reachability; the app authenticates every route itself.
 
 # Optional: a dedicated database on the EXISTING shared Cloud SQL instance. Users/roles are
 # created manually with SQL (docs/DATABASE.md) so that no password ever enters TF state.
