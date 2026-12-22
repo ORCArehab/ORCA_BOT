@@ -1,0 +1,23 @@
+{
+  "name": "orca-phone-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ORCA AI phone dial-in agent: joins Google Meet by phone through a RingCentral SIP device and records the call for transcription.",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test test/*.test.ts",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "google-auth-library": "^10.5.0",
+    "ringcentral-softphone": "2.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.9.0"
+  }
+}

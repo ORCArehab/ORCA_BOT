@@ -17,6 +17,7 @@ from app.domain.enums import (
     AttendeeResponse,
     AuditAction,
     Certainty,
+    ConferencePlatform,
     DeliveryChannel,
     MeetingState,
     Role,
@@ -96,9 +97,19 @@ class CalendarEvent(Frozen):
     meet_uri: str | None = None
     conference_id: str | None = None  # conferenceData.conferenceId
     attachments: tuple[EventAttachment, ...] = ()
+    # GOOGLE_MEET, RINGCENTRAL_VIDEO (dial-in only) or None (no supported conference).
+    conference_platform: ConferencePlatform | None = None
+    # Phone dial-in: Google Meet (conferenceData entryPoints[type=phone]) or RingCentral Video
+    # (add-on conferenceData or the invite text). The PIN (Meet PIN / RingCentral Video meeting
+    # ID) and password grant entry to the meeting: never log or persist them. Used only by the
+    # phone dial-in transcriber.
+    dial_in_number: str | None = None  # E.164, e.g. "+16505550123"
+    dial_in_pin: str | None = None  # digits only
+    dial_in_password: str | None = None  # digits only (RingCentral Video phone password)
     updated: datetime | None = None
     sequence: int = 0
-    # Development guard: event carries private extended property orca_synthetic=true
+    # Development guard: event carries extended property orca_synthetic=true (shared, so it
+    # reaches the bot's calendar copy; private also accepted)
     is_synthetic: bool = False
 
     @property
@@ -139,6 +150,20 @@ class TranscriptRef(Frozen):
     state: str | None = None  # Meet transcript state: STARTED | ENDED | FILE_GENERATED
     start_time: datetime | None = None
     end_time: datetime | None = None
+
+
+class SpeechJob(Frozen):
+    """A submitted Speech-to-Text batch job for one call recording."""
+
+    operation_name: str
+    audio_uri: str  # gs://... (deleted once transcription finishes)
+    output_uri_prefix: str
+
+
+class SpeechJobStatus(Frozen):
+    done: bool
+    result_uri: str | None = None  # gs://... JSON result (transcript text: retention-bound)
+    error: str | None = None  # machine-readable error summary (no content)
 
 
 class TranscriptSegment(Frozen):

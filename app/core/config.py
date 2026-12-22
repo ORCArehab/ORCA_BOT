@@ -9,13 +9,20 @@ Safety defaults: MOCK mode, delivery disabled, no external AI, synthetic data on
 
 from __future__ import annotations
 
+import re
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
-from app.domain.enums import AIProviderName, Environment, OperatingMode, TranscriptPersistence
+from app.domain.enums import (
+    AIProviderName,
+    Environment,
+    OperatingMode,
+    Sensitivity,
+    TranscriptPersistence,
+)
 
 
 def _split_csv(value: object) -> object:
@@ -23,6 +30,8 @@ def _split_csv(value: object) -> object:
         return [v.strip() for v in value.split(",") if v.strip()]
     return value
 
+
+_PUBSUB_TOPIC_RE = r"projects/[a-z][a-z0-9-]{4,28}[a-z0-9]/topics/[A-Za-z][\w.~+%-]{2,254}"
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
@@ -174,6 +183,69 @@ class Settings(BaseSettings):
     # Meeting timezone used for rendering when the calendar event has none.
     default_timezone: str = "America/Los_Angeles"
 
+    # --- Phone dial-in transcription (docs/PHONE_DIALIN.md) --------------------------------
+    # The bot dials the Meet phone number + PIN, announces itself, records the call (Twilio)
+    # and transcribes it with Google Cloud Speech-to-Text. Off by default outside MOCK.
+    phone_dialin_enabled: bool = False
+    # Which carrier places the call: "ringcentral" (the phone agent, phone-agent/, using a
+    # RingEX extension's SIP credentials) or "twilio" (Programmable Voice REST).
+    phone_provider: Literal["ringcentral", "twilio"] = "ringcentral"
+    # RingCentral: the app publishes dial orders to this Pub/Sub topic; the phone agent pulls
+    # them (exactly-once subscription) and reports call events to /webhooks/ringcentral/events
+    # with a Google OIDC token from its own service account (allowlisted below).
+    ringcentral_command_topic: str = ""  # projects/<p>/topics/<t>
+    ringcentral_agent_service_account: str = ""
+    ringcentral_command_ttl_seconds: int = 300  # the agent drops older dial orders
+    twilio_account_sid: str = ""  # not a secret (account identifier)
+    # Secret Manager resource holding the Twilio auth token (or an API key secret).
+    twilio_auth_token_secret_name: str = (
+        "projects/PROJECT/secrets/orca-ai-twilio-auth-token/versions/latest"
+    )
+    twilio_from_number: str = ""  # E.164 caller id owned by the Twilio account
+    twilio_api_base: str = "https://api.twilio.com"
+    # Only dial numbers with these prefixes (toll-fraud guard). Meet US numbers are +1.
+    phone_dialin_allowed_prefixes: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["+1"]
+    )
+    # Preferred dial-in region (conferenceData entryPoints regionCode).
+    phone_dialin_region: str = "US"
+    # Sensitivities the bot may record. HR/CLINICAL need verified BAAs (Twilio + Google).
+    phone_dialin_sensitivities: Annotated[list[Sensitivity], NoDecode] = Field(
+        default_factory=lambda: [Sensitivity.STANDARD, Sensitivity.CONFIDENTIAL]
+    )
+    # DTMF sent after the call connects ("w" = 0.5 s pause). {pin} is the meeting PIN.
+    phone_send_digits_template: str = "wwwwwwww{pin}#"
+    # RingCentral Video dial-in: {pin} is the meeting ID. The trailing "#" skips the optional
+    # participant-ID prompt. When the invite has a numeric phone password,
+    # ``phone_rcv_password_digits_template`` ({password}) is appended. Verify live.
+    phone_rcv_send_digits_template: str = "wwwwwwww{pin}#wwwwww#"
+    phone_rcv_password_digits_template: str = "wwwwww{password}#"
+    phone_join_offset_seconds: int = 60  # dial this long after the scheduled start
+    phone_announce_delay_seconds: int = 8  # silence before the announcement (PIN entry)
+    phone_announcement: str = (
+        "Hello, this is ORCA A.I., the ORCA Rehab meeting assistant. "
+        "This meeting is being recorded and transcribed to prepare meeting notes for the "
+        "organizer. If you do not consent, please ask the organizer to remove ORCA A.I. "
+        "from the meeting."
+    )
+    phone_announcement_voice: str = "Polly.Joanna"
+    # Hang up this long after the scheduled end (meetings that run over). Hard cap below.
+    phone_max_overrun_minutes: int = 30
+    phone_max_call_minutes: int = 240
+    # Google Cloud Speech-to-Text v2 (batch, diarization) + a GCS bucket for audio/results.
+    speech_project_id: str = ""  # defaults to gcp_project_id
+    speech_location: str = "us"
+    speech_model: str = "chirp_3"
+    speech_language_codes: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["en-US"]
+    )
+    speech_diarization: bool = True
+    speech_min_speakers: int = 1
+    speech_max_speakers: int = 10
+    transcription_bucket: str = ""  # bucket with a lifecycle rule (transcript retention)
+    speech_poll_seconds: int = 60
+    speech_max_wait_minutes: int = 240
+
     # --- Development guard ------------------------------------------------------------------
     # Outside PRODUCTION, refuse to process any meeting not explicitly marked synthetic/test,
     # unless this is set (requires PILOT with allowlist).
@@ -187,11 +259,20 @@ class Settings(BaseSettings):
         "chat_space_allowlist",
         "ai_provider_allowlist",
         "ai_sensitive_provider_allowlist",
+        "phone_dialin_allowed_prefixes",
+        "phone_dialin_sensitivities",
+        "speech_language_codes",
         mode="before",
     )
     @classmethod
     def _csv(cls, v: object) -> object:
         return _split_csv(v)
+
+    @field_validator("ai_fallback_provider", "ai_fallback_model", mode="before")
+    @classmethod
+    def _blank_is_none(cls, v: object) -> object:
+        # ``ORCA_AI_FALLBACK_PROVIDER=`` (as in .env.example) means "no fallback".
+        return None if isinstance(v, str) and not v.strip() else v
 
     @model_validator(mode="after")
     def _enforce_mode_invariants(self) -> Settings:
@@ -213,7 +294,43 @@ class Settings(BaseSettings):
             object.__setattr__(self, "require_manual_approval", True)
         if self.mode == OperatingMode.PILOT and not self.pilot_organizer_allowlist:
             raise ValueError("PILOT mode requires ORCA_PILOT_ORGANIZER_ALLOWLIST")
+        if self.phone_dialin_enabled and self.mode != OperatingMode.MOCK:
+            self._check_phone_settings()
         return self
+
+    def _check_phone_settings(self) -> None:
+        required: list[tuple[str, str]] = [("ORCA_TRANSCRIPTION_BUCKET", self.transcription_bucket)]
+        if self.phone_provider == "twilio":
+            required += [("ORCA_TWILIO_ACCOUNT_SID", self.twilio_account_sid),
+                         ("ORCA_TWILIO_FROM_NUMBER", self.twilio_from_number)]
+        else:
+            required += [("ORCA_RINGCENTRAL_COMMAND_TOPIC", self.ringcentral_command_topic),
+                         ("ORCA_RINGCENTRAL_AGENT_SERVICE_ACCOUNT",
+                          self.ringcentral_agent_service_account)]
+        missing = [name for name, value in required if not value]
+        if self.phone_provider == "twilio" and "PROJECT" in self.twilio_auth_token_secret_name:
+            missing.append("ORCA_TWILIO_AUTH_TOKEN_SECRET_NAME")
+        if missing:
+            raise ValueError(f"phone dial-in enabled but not configured: {', '.join(missing)}")
+        if "{pin}" not in self.phone_send_digits_template:
+            raise ValueError("ORCA_PHONE_SEND_DIGITS_TEMPLATE must contain {pin}")
+        if "{pin}" not in self.phone_rcv_send_digits_template:
+            raise ValueError("ORCA_PHONE_RCV_SEND_DIGITS_TEMPLATE must contain {pin}")
+        if "{password}" not in self.phone_rcv_password_digits_template:
+            raise ValueError("ORCA_PHONE_RCV_PASSWORD_DIGITS_TEMPLATE must contain {password}")
+        if self.phone_provider == "twilio" and not self.twilio_api_base.startswith("https://"):
+            raise ValueError("ORCA_TWILIO_API_BASE must be https")
+        if self.phone_provider == "ringcentral":
+            if not re.fullmatch(_PUBSUB_TOPIC_RE, self.ringcentral_command_topic):
+                raise ValueError("ORCA_RINGCENTRAL_COMMAND_TOPIC must be projects/<p>/topics/<t>")
+            if not 60 <= self.ringcentral_command_ttl_seconds <= 900:
+                raise ValueError("ORCA_RINGCENTRAL_COMMAND_TTL_SECONDS must be 60..900")
+        if not self.phone_dialin_allowed_prefixes:
+            raise ValueError("ORCA_PHONE_DIALIN_ALLOWED_PREFIXES must not be empty")
+
+    @property
+    def effective_speech_project(self) -> str:
+        return self.speech_project_id or self.gcp_project_id
 
     @property
     def all_internal_domains(self) -> set[str]:

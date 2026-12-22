@@ -40,6 +40,8 @@ from app.domain.models import (
     Principal,
     Recipient,
     RecipientDecision,
+    SpeechJob,
+    SpeechJobStatus,
     SubscriptionInfo,
     TokenUsage,
     Transcript,
@@ -53,6 +55,7 @@ if TYPE_CHECKING:
         MeetingInstance,
         MeetingSummary,
         NotificationDelivery,
+        PhoneSession,
         ProcessingJob,
         WorkspaceSubscription,
     )
@@ -172,6 +175,69 @@ class TranscriptService(Protocol):
         With ``instance``, a Meet 403/404 falls back to the transcript Doc attached to THAT
         instance's own calendar event; the returned ``Transcript.ref`` reflects the source
         actually read (store it)."""
+        ...
+
+
+# ============================================================================================
+# Phone dial-in transcription (docs/PHONE_DIALIN.md)
+# ============================================================================================
+
+
+class TelephonyClient(Protocol):
+    """Outbound PSTN calls (real: Twilio REST or the RingCentral phone agent; mock: in-memory).
+    Phone numbers, PINs and DTMF strings are meeting-entry secrets: adapters never log them."""
+
+    provider: str  # "twilio" | "ringcentral" | "mock" | "disabled" (audit/log label)
+
+    async def place_call(self, *, to: str, send_digits: str, twiml: str,
+                         time_limit_seconds: int, status_callback: str,
+                         recording_callback: str, call_key: str | None = None) -> str:
+        """Create a recorded outbound call; returns the provider call id.
+        ``call_key`` is stable across retries of the same dial (adapters that support it make
+        the request idempotent); adapters may use their own callback endpoint instead of
+        ``status_callback``/``recording_callback``.
+        Raises ExternalServiceError (retryable: the call was NOT created),
+        TelephonyOutcomeUnknown (timeout: the call MAY exist; never retry) or OrcaError."""
+        ...
+
+    async def hang_up(self, call_sid: str) -> None: ...
+
+    async def download_recording(self, recording_sid: str) -> tuple[bytes, str]:
+        """-> (audio bytes, content type)."""
+        ...
+
+    async def delete_recording(self, recording_sid: str) -> None:
+        """Idempotent: an already-deleted recording is not an error."""
+        ...
+
+    async def verify_signature(self, url: str, params: dict[str, str],
+                               signature: str | None) -> bool:
+        """Validate an inbound provider callback (X-Twilio-Signature)."""
+        ...
+
+
+class SpeechTranscriber(Protocol):
+    """Batch speech-to-text with speaker diarization (real: GCS + Cloud Speech-to-Text v2)."""
+
+    async def submit(self, *, object_name: str, audio: bytes, content_type: str) -> SpeechJob:
+        """Store the audio (deterministic object name => idempotent) and start a batch job."""
+        ...
+
+    async def submit_uri(self, *, audio_uri: str, object_name: str) -> SpeechJob:
+        """Start a batch job for audio already stored in the transcription bucket
+        (``gs://{bucket}/audio/...``, e.g. uploaded by the RingCentral phone agent)."""
+        ...
+
+    async def poll(self, operation_name: str) -> SpeechJobStatus: ...
+
+    async def load_segments(self, result_uri: str, *, started_at: datetime | None
+                            ) -> tuple[TranscriptSegment, ...]:
+        """Read a finished result as citation-ready segments ("Speaker 1", ...).
+        Raises TranscriptUnavailable when the result no longer exists (retention)."""
+        ...
+
+    async def delete(self, uri: str) -> None:
+        """Delete a stored object (audio/result). Idempotent."""
         ...
 
 
@@ -448,6 +514,16 @@ class AuditRepository(Protocol):
     async def append(self, record: AuditRecord, *, request_id: str | None = None) -> None: ...
 
 
+class PhoneSessionRepository(Protocol):
+    async def get_for_instance(self, instance_id: UUID, *, for_update: bool = False
+                               ) -> PhoneSession | None: ...
+    async def get_by_call_sid(self, call_sid: str, *, for_update: bool = False
+                              ) -> PhoneSession | None: ...
+    async def create(self, instance_id: UUID) -> tuple[PhoneSession, bool]:
+        """INSERT ... ON CONFLICT (meeting_instance_id) DO NOTHING; returns (row, created)."""
+        ...
+
+
 class UnitOfWork(Protocol):
     """``async with uow_factory() as uow: ...; await uow.commit()`` (rollback on exception)."""
 
@@ -458,6 +534,7 @@ class UnitOfWork(Protocol):
     deliveries: DeliveryRepository
     subscriptions: SubscriptionRepository
     audit: AuditRepository
+    phone_sessions: PhoneSessionRepository
 
     async def __aenter__(self) -> UnitOfWork: ...
     async def __aexit__(self, *exc: object) -> None: ...

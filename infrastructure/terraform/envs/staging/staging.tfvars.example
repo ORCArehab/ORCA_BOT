@@ -12,6 +12,16 @@ github_repository = "REPLACE_OWNER/REPLACE_REPO"
 ai_key_secrets   = [] # e.g. ["openai"] once the provider is approved for staging
 enable_vertex_ai = false
 
+# Phone dial-in transcriber (Business Starter has no Meet transcripts). Verify the carrier's
+# and Google Cloud's BAAs first. RingCentral needs phone_agent_image; Twilio instead needs
+# ORCA_TWILIO_ACCOUNT_SID / ORCA_TWILIO_FROM_NUMBER in app_env.
+enable_phone_dialin          = false
+transcription_retention_days = 7
+# Phone dial-in carrier (docs/PHONE_DIALIN.md). RingCentral: build phone-agent/ and pin it.
+phone_provider    = "ringcentral"
+phone_agent_image = "" # e.g. us-west1-docker.pkg.dev/<project>/orca-ai/phone-agent@sha256:<digest>
+phone_agent_zone  = "us-west1-b"
+
 app_env = {
   ORCA_AI_PROVIDER               = "mock"
   ORCA_AI_MODEL                  = "mock-deterministic-v1"
@@ -22,6 +32,9 @@ app_env = {
   ORCA_RECIPIENT_POLICY          = "ORGANIZER_ONLY"
   ORCA_TRANSCRIPT_PERSISTENCE    = "REFERENCE_ONLY"
   ORCA_PILOT_ORGANIZER_ALLOWLIST = ""
+  # ORCA_TWILIO_ACCOUNT_SID          = "AC..."        # not a secret
+  # ORCA_TWILIO_FROM_NUMBER          = "+1..."        # Twilio number (E.164)
+  # ORCA_PHONE_DIALIN_SENSITIVITIES  = "STANDARD,CONFIDENTIAL"
 }
 
 min_instances    = 0

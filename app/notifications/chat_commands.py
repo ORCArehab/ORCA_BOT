@@ -75,7 +75,8 @@ HELP_TEXT = (
     "Hi, I'm ORCA AI. Today I can send approved meeting recaps. Coming later, you'll be able "
     "to ask things like “What are my action items?”, “Summarize yesterday's "
     "meeting.” or “What decisions were made last week?”. To get a recap, invite "
-    "orcabot@orcarehab.com to a Google Meet meeting and turn on transcription."
+    "orcabot@orcarehab.com to a Google Meet meeting and turn on transcription (or, when phone "
+    "dial-in is enabled, to a Google Meet or RingCentral Video meeting)."
 )
 
 

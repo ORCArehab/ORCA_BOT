@@ -113,6 +113,29 @@ def test_normalize_non_meet_and_hangout_link_and_tombstone() -> None:
     assert not tomb.is_synthetic
 
 
+@pytest.mark.parametrize(("ext", "expected"), [
+    # Organizer-set marker: shared properties are copied to the bot's calendar copy.
+    ({"shared": {"orca_synthetic": "true"}}, True),
+    ({"shared": {"orca_synthetic": " TRUE "}}, True),
+    ({"private": {"orca_synthetic": "true"}}, True),
+    ({"shared": {"orca_synthetic": "false"}, "private": {"orca_synthetic": "true"}}, True),
+    ({"shared": {"orca_synthetic": "false"}}, False),
+    ({"shared": {"orca_synthetic": "yes"}}, False),
+    ({"shared": {"other": "true"}}, False),
+    ({"shared": "true"}, False),
+    ({}, False),
+])
+def test_synthetic_marker_shared_or_private(ext: dict[str, Any], expected: bool) -> None:
+    assert normalize_event(raw_event(extendedProperties=ext), bot_email=BOT).is_synthetic is (
+        expected)
+
+
+def test_synthetic_marker_absent() -> None:
+    raw = raw_event()
+    raw.pop("extendedProperties")
+    assert not normalize_event(raw, bot_email=BOT).is_synthetic
+
+
 def test_bot_detected_by_email_without_self_flag() -> None:
     raw = raw_event()
     raw["attendees"][3].pop("self")

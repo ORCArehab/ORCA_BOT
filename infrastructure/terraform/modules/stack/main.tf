@@ -36,10 +36,20 @@ locals {
     contains(var.ai_key_secrets, "openai") ? { "openai-api-key" = "OpenAI API key" } : {},
     contains(var.ai_key_secrets, "anthropic") ? { "anthropic-api-key" = "Anthropic API key" } : {},
   )
-  secret_names = merge(local.base_secrets, local.ai_secrets)
+  phone_ringcentral = var.enable_phone_dialin && var.phone_provider == "ringcentral"
+  phone_twilio      = var.enable_phone_dialin && var.phone_provider == "twilio"
+  phone_secrets = merge(
+    local.phone_twilio ? { "twilio-auth-token" = "Twilio auth token (phone dial-in transcriber)" } : {},
+    local.phone_ringcentral ? { "ringcentral-sip" = "RingCentral SIP device credentials JSON (phone agent only)" } : {},
+  )
+  secret_names = merge(local.base_secrets, local.ai_secrets, local.phone_secrets)
+
+  # Phone dial-in: private transcription bucket (audio + Speech-to-Text results).
+  transcription_bucket = "${var.name_prefix}-transcripts-${local.project_number}"
 
   # Secrets the runtime may read (the migrations URL is deliberately excluded).
-  runtime_secret_keys    = setsubtract(keys(local.secret_names), ["migrations-database-url"])
+  # The RingCentral SIP credentials are readable by the phone agent only (modules/phone_agent).
+  runtime_secret_keys    = setsubtract(keys(local.secret_names), ["migrations-database-url", "ringcentral-sip"])
   migrations_secret_keys = toset(["migrations-database-url"])
 
   secret_version_path = { for k, id in module.secrets.secret_ids : k => "projects/${var.project_id}/secrets/${id}/versions/latest" }
@@ -69,6 +79,20 @@ locals {
     },
     contains(var.ai_key_secrets, "openai") ? { ORCA_OPENAI_API_KEY_SECRET_NAME = local.secret_version_path["openai-api-key"] } : {},
     contains(var.ai_key_secrets, "anthropic") ? { ORCA_ANTHROPIC_API_KEY_SECRET_NAME = local.secret_version_path["anthropic-api-key"] } : {},
+    var.enable_phone_dialin ? {
+      ORCA_PHONE_DIALIN_ENABLED = "true"
+      ORCA_PHONE_PROVIDER       = var.phone_provider
+      ORCA_TRANSCRIPTION_BUCKET = local.transcription_bucket
+      ORCA_SPEECH_PROJECT_ID    = var.project_id
+      ORCA_SPEECH_LOCATION      = var.speech_location
+    } : {},
+    local.phone_twilio ? {
+      ORCA_TWILIO_AUTH_TOKEN_SECRET_NAME = local.secret_version_path["twilio-auth-token"]
+    } : {},
+    local.phone_ringcentral ? {
+      ORCA_RINGCENTRAL_COMMAND_TOPIC         = module.phone_agent[0].topic_id
+      ORCA_RINGCENTRAL_AGENT_SERVICE_ACCOUNT = module.phone_agent[0].service_account_email
+    } : {},
   )
 
   # Infra-derived values win over app_env so identities/URLs cannot drift from IAM reality.
@@ -80,6 +104,10 @@ module "project_services" {
 
   project_id       = var.project_id
   enable_vertex_ai = var.enable_vertex_ai
+  additional_services = concat(
+    var.enable_phone_dialin ? ["speech.googleapis.com", "storage.googleapis.com"] : [],
+    local.phone_ringcentral ? ["compute.googleapis.com", "pubsub.googleapis.com", "texttospeech.googleapis.com"] : [],
+  )
 }
 
 module "iam" {
@@ -193,6 +221,79 @@ resource "google_artifact_registry_repository_iam_member" "deployer_writer" {
   repository = google_artifact_registry_repository.images.repository_id
   role       = "roles/artifactregistry.writer"
   member     = "serviceAccount:${module.iam.emails["deployer"]}"
+}
+
+# ---------------------------------------------------------------- phone dial-in transcription
+# Audio and Speech-to-Text results hold meeting content (possible PHI): private bucket, no
+# public access, no soft delete (deleted objects are really gone), objects auto-deleted after
+# transcription_retention_days (the app deletes audio as soon as the transcript exists).
+resource "google_storage_bucket" "transcription" {
+  count = var.enable_phone_dialin ? 1 : 0
+
+  project                     = var.project_id
+  name                        = local.transcription_bucket
+  location                    = var.region
+  storage_class               = "STANDARD"
+  uniform_bucket_level_access = true
+  public_access_prevention    = "enforced"
+  force_destroy               = false
+  labels                      = local.labels
+
+  versioning {
+    enabled = false
+  }
+
+  soft_delete_policy {
+    retention_duration_seconds = 0
+  }
+
+  lifecycle_rule {
+    condition {
+      age = var.transcription_retention_days
+    }
+    action {
+      type = "Delete"
+    }
+  }
+
+  depends_on = [module.project_services]
+}
+
+resource "google_storage_bucket_iam_member" "runtime_transcription" {
+  count = var.enable_phone_dialin ? 1 : 0
+
+  bucket = google_storage_bucket.transcription[0].name
+  role   = "roles/storage.objectAdmin"
+  member = "serviceAccount:${module.iam.emails["runtime"]}"
+}
+
+module "phone_agent" {
+  source = "../phone_agent"
+  count  = local.phone_ringcentral ? 1 : 0
+
+  project_id                    = var.project_id
+  region                        = var.region
+  zone                          = var.phone_agent_zone
+  name_prefix                   = var.name_prefix
+  labels                        = var.labels
+  image                         = var.phone_agent_image
+  artifact_repository_id        = google_artifact_registry_repository.images.repository_id
+  machine_type                  = var.phone_agent_machine_type
+  runtime_service_account_email = module.iam.emails["runtime"]
+  sip_secret_id                 = module.secrets.secret_ids["ringcentral-sip"]
+  transcription_bucket          = google_storage_bucket.transcription[0].name
+  events_url                    = "${trimsuffix(local.public_base_url, "/")}/webhooks/ringcentral/events"
+  events_audience               = local.oidc_audience
+
+  depends_on = [module.project_services]
+}
+
+resource "google_project_iam_member" "runtime_speech_client" {
+  count = var.enable_phone_dialin ? 1 : 0
+
+  project = var.project_id
+  role    = "roles/speech.client"
+  member  = "serviceAccount:${module.iam.emails["runtime"]}"
 }
 
 module "service" {
@@ -335,6 +436,17 @@ resource "terraform_data" "mode_guard" {
     precondition {
       condition     = var.mode != "PILOT" || try(var.app_env["ORCA_PILOT_ORGANIZER_ALLOWLIST"], "") != ""
       error_message = "PILOT mode requires app_env.ORCA_PILOT_ORGANIZER_ALLOWLIST."
+    }
+    precondition {
+      condition     = !local.phone_ringcentral || can(regex("^[a-z0-9-]+-docker\\.pkg\\.dev/.+@sha256:[0-9a-f]{64}$", var.phone_agent_image))
+      error_message = "phone_provider = \"ringcentral\" requires phone_agent_image pinned by digest (REGION-docker.pkg.dev/...@sha256:...)."
+    }
+    precondition {
+      condition = !local.phone_twilio || (
+        can(regex("^AC[0-9a-f]{32}$", try(var.app_env["ORCA_TWILIO_ACCOUNT_SID"], ""))) &&
+        can(regex("^\\+[1-9][0-9]{7,14}$", try(var.app_env["ORCA_TWILIO_FROM_NUMBER"], "")))
+      )
+      error_message = "phone_provider = \"twilio\" requires app_env.ORCA_TWILIO_ACCOUNT_SID (AC...) and ORCA_TWILIO_FROM_NUMBER (E.164)."
     }
   }
 }

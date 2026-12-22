@@ -382,7 +382,7 @@ help) and REMOVED_FROM_SPACE (`{}`), and never reads organization data. The body
 
 ## 12. Live verification checklist (run in PILOT tenant with synthetic meetings)
 
-Use meetings titled "ORCA synthetic test …" with private extended property
+Use meetings titled "ORCA synthetic test …" with the **shared** extended property
 `orca_synthetic=true` and synthetic content only.
 
 | # | Check | How | Expected / fallback |

@@ -78,24 +78,33 @@ flow and trust boundaries), `docs/DATABASE.md` (ER), `docs/AI_PROVIDERS.md`.
 | RBAC and per-meeting authorization, HR/clinical restrictions, audit, redaction, retention/deletion | Functional (tested against Postgres) |
 | Durable jobs, crash/lease recovery, duplicate/out-of-order event handling, rate limits, credential expiry | Functional (Postgres) + Simulated |
 | Infrastructure (Terraform, CI/CD, Docker) | Validated locally · **Not applied** |
+| **Phone dial-in transcription** (RingCentral phone agent by default, or Twilio; Google Speech-to-Text; for Business Starter, which has no Meet transcripts) — `docs/PHONE_DIALIN.md` | Functional (MOCK) · adapters tested with mocked HTTP · phone agent tested with a fake SDK session · **Unverified live** · off by default |
 
-## 5. Test results (final run, 2026-12-16, lead-verified)
+## 5. Test results (final run, 2026-12-16, lead-verified, after adding phone dial-in)
 
 | Suite | Passed | Failed | Skipped | xfail |
 |---|---|---|---|---|
-| Unit (`tests/unit`) | 572 | 0 | 0 | 0 |
+| Unit (`tests/unit`) | 609 | 0 | 0 | 0 |
 | Integration, real Postgres (`tests/integration`) | 72 | 0 | 0 | 0 |
 | Security regression (`tests/security`) | 313 | 0 | 0 | 0 |
-| Acceptance, Google simulator (`tests/acceptance`) | 92 | 0 | 0 | 1 (strict) |
-| **Total `pytest`** (3 consecutive identical runs) | **1049** | **0** | **0** | **1** |
+| Acceptance, Google simulator (`tests/acceptance`) | 111 | 0 | 0 | 1 (strict) |
+| **Total `pytest`** | **1105** | **0** | **0** | **1** |
+| Phone agent (`phone-agent`, `node --test`) | 14 | 0 | 0 | 0 |
+
+Phone dial-in added 42 tests:
+- 32 unit tests for the Twilio adapter, signatures, TwiML/DTMF, Speech-to-Text parsing,
+  dial-in extraction and settings;
+- 10 acceptance tests: end to end, signature rejection, five gating cases, reschedule,
+  retry versus no-redial on an unknown outcome, and a cancelled meeting.
 
 The xfail is `test_24::…exactly_once_recorded_sent`. Gmail has no idempotency key, so
 exactly-once email after a crash between Gmail accepting a message and the database commit is
 impossible. The achievable at-most-once guarantee is tested and passes.
 
 Other checks:
-- `ruff check .` is clean, and `mypy --strict app` is clean (130 files).
-- Alembic upgrade → downgrade → upgrade passes on a fresh database.
+- `ruff check .` is clean, `mypy --strict app` is clean (142 files), and `tsc --noEmit` is clean for the phone agent.
+- The phone-agent image builds (367 MB) and refuses to start without configuration.
+- Alembic upgrade → downgrade → upgrade (0001 ↔ 0002) passes.
 - `docker build` succeeds (389 MB, uid 10001), `/healthz` returns 200, and `/readyz` returns 503 with no DB.
 - `terraform fmt -check` passes and `validate` succeeds for staging and production.
 - `scripts/mock_demo.py` reaches COMPLETED.
@@ -210,7 +219,9 @@ Start staging in `ORCA_MODE=READ_ONLY`, then PREVIEW, then PILOT with an organiz
 ## 14. Manual steps required from you
 
 1. Decide whether to commit and push this code. The GitHub repo `ORCArehab/ORCA_BOT` is **public**: consider making it private first. No secrets are in the tree.
-2. Workspace admin: license and configure the bot, enable Meet transcripts, trust the OAuth client and the Chat app, and decide on `admin.directory.user.readonly` (Chat delivery and R1).
+2. Workspace admin: license and configure the bot, trust the OAuth client and the Chat app, and decide on `admin.directory.user.readonly` (Chat delivery and R1).
+   - **Business Starter has no Meet transcripts** (checked in the Admin console on 2026-12-16), so use the phone dial-in (`docs/PHONE_DIALIN.md`).
+   - ORCA Rehab chose **RingCentral**. That needs one more RingEX license for a bot extension with an "Existing Phone" SIP device, the phone-agent image, `enable_phone_dialin = true` and `phone_agent_image` in Terraform, the SIP credentials in Secret Manager, written BAA confirmation, counsel approval of the announcement, and the live checklist in `docs/PHONE_DIALIN.md`.
 3. Verify BAAs and coverage (`docs/COMPLIANCE_CHECKLIST.md`):
    - Google Workspace, including Meet transcripts;
    - Google Cloud, including Vertex/"Gemini platform";

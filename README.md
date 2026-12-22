@@ -8,8 +8,9 @@ meeting, ORCA AI:
 - after human review during the pilot, delivers the recap by Gmail, and optionally Google Chat.
 
 It's a stateless FastAPI service on Cloud Run with Cloud SQL Postgres, Cloud Tasks, Pub/Sub and
-Cloud Scheduler. It needs no servers, browser automation or recording bots, and does not use
-Recall.ai or the Meet Media API.
+Cloud Scheduler. It needs no servers or browser automation, and does not use
+Recall.ai or the Meet Media API. The optional phone dial-in uses a RingCentral SIP device (or
+Twilio's REST API), not a browser.
 
 > **Status:** implemented and tested against mocks and an HTTP-level Google Workspace simulator.
 > **Not yet verified against the live orcarehab.com tenant** and **not deployed**. See
@@ -38,6 +39,19 @@ sequenceDiagram
 ```
 
 Details: `docs/ARCHITECTURE.md`.
+
+**Phone dial-in transcription.** ORCA Rehab's Workspace edition (Business Starter) has no Meet
+transcripts, so ORCA AI can instead join an invited meeting **by phone**:
+1. It dials the Meet number and PIN (or, for a RingCentral Video meeting, the dial-in number,
+   meeting ID and phone password), announces that it is recording, and stays silent.
+2. The call is placed through RingCentral by a small phone agent (`phone-agent/`) or,
+   alternatively, through Twilio, and the audio is recorded.
+3. Google Cloud Speech-to-Text transcribes it, with speakers labelled "Speaker 1", "Speaker 2"
+   and so on.
+4. The transcript goes through the same analysis, review and delivery pipeline.
+
+This is off by default (`ORCA_PHONE_DIALIN_ENABLED`). Setup, safety controls, consent and the
+live verification checklist are in `docs/PHONE_DIALIN.md`.
 
 ## Quick start (local, MOCK mode: no Google, no AI, no email)
 

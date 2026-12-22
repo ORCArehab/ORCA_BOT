@@ -39,10 +39,17 @@ class MeetingState(StrEnum):
     SKIPPED = "SKIPPED"
 
 
+class ConferencePlatform(StrEnum):
+    """Where the meeting happens. RingCentral Video is reachable only by phone dial-in."""
+
+    GOOGLE_MEET = "google_meet"
+    RINGCENTRAL_VIDEO = "ringcentral_video"
+
+
 class SkipReason(StrEnum):
     EXTERNAL_ORGANIZER = "EXTERNAL_ORGANIZER"
     NOT_IN_PILOT_ALLOWLIST = "NOT_IN_PILOT_ALLOWLIST"
-    NO_CONFERENCE = "NO_CONFERENCE"  # event has no Google Meet link
+    NO_CONFERENCE = "NO_CONFERENCE"  # no Google Meet link (nor a dialable RingCentral Video)
     NO_TRANSCRIPT = "NO_TRANSCRIPT"  # transcript never became available
     TRANSCRIPT_ACCESS_DENIED = "TRANSCRIPT_ACCESS_DENIED"
     BOT_DECLINED = "BOT_DECLINED"
@@ -62,6 +69,10 @@ class JobType(StrEnum):
     DISTRIBUTE_SUMMARY = "DISTRIBUTE_SUMMARY"  # deliver approved summary (email + chat)
     RENEW_SUBSCRIPTIONS = "RENEW_SUBSCRIPTIONS"
     RETENTION_SWEEP = "RETENTION_SWEEP"
+    # Phone dial-in transcription (Twilio + Google Cloud Speech-to-Text), see docs/PHONE_DIALIN.md
+    PHONE_DIAL_IN = "PHONE_DIAL_IN"  # place the bot's call into the meeting's dial-in number
+    TRANSCRIBE_RECORDING = "TRANSCRIBE_RECORDING"  # recording -> GCS -> STT batch job
+    CHECK_TRANSCRIPTION = "CHECK_TRANSCRIPTION"  # poll the STT operation until done
 
 
 class JobStatus(StrEnum):
@@ -136,6 +147,20 @@ class TranscriptSourceKind(StrEnum):
     MEET_API = "MEET_API"  # conferenceRecords.transcripts.entries
     DOCS_ATTACHMENT = "DOCS_ATTACHMENT"  # Calendar event attachment -> Google Docs
     MOCK = "MOCK"
+    PHONE_STT = "PHONE_STT"  # bot dialed in by phone; Google Cloud Speech-to-Text result
+
+
+class PhoneSessionStatus(StrEnum):
+    """One bot phone call per meeting instance (at-most-once dialing)."""
+
+    PENDING = "PENDING"  # created, call not yet attempted
+    DIALING = "DIALING"  # claimed; call request sent (outcome unknown if the process dies)
+    IN_CALL = "IN_CALL"  # Twilio reports the call answered / in progress
+    ENDED = "ENDED"  # call finished; waiting for the recording
+    TRANSCRIBING = "TRANSCRIBING"  # recording handed to Speech-to-Text
+    TRANSCRIBED = "TRANSCRIBED"  # STT result available (transcript ref stored)
+    FAILED = "FAILED"  # call not connected / recording or STT failed
+    UNCONFIRMED = "UNCONFIRMED"  # call request outcome unknown; never redialed automatically
 
 
 class Certainty(StrEnum):
@@ -173,3 +198,7 @@ class AuditAction(StrEnum):
     WEBHOOK_REJECTED = "WEBHOOK_REJECTED"
     DATA_DELETED = "DATA_DELETED"
     CONFIG_VIOLATION = "CONFIG_VIOLATION"
+    PHONE_CALL_PLACED = "PHONE_CALL_PLACED"
+    PHONE_CALL_ENDED = "PHONE_CALL_ENDED"
+    PHONE_CALL_FAILED = "PHONE_CALL_FAILED"
+    RECORDING_DELETED = "RECORDING_DELETED"

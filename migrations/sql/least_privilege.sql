@@ -35,6 +35,12 @@ SELECT format('CREATE ROLE %I NOLOGIN', :'migrator')
 SELECT format('CREATE ROLE %I NOLOGIN', :'runtime')
  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'runtime') \gexec
 
+-- Cloud SQL's `postgres` is not a superuser: on PostgreSQL 16+ a CREATEROLE user gets only
+-- ADMIN on the roles it creates, but ALTER SCHEMA ... OWNER / ALTER DEFAULT PRIVILEGES FOR ROLE
+-- need membership with SET. Grant it to the running admin (no-op for a real superuser).
+SELECT format('GRANT %I TO CURRENT_USER', :'migrator')
+ WHERE NOT pg_has_role(current_user, :'migrator', 'SET') \gexec
+
 -- Database-level: connect only; the runtime role may not create schemas.
 -- NOTE: TEMPORARY is granted to PUBLIC by default, so revoking it from the role alone is a
 -- no-op. On a database dedicated to ORCA AI also run:

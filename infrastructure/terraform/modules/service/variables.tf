@@ -125,7 +125,7 @@ variable "invoker_members" {
 }
 
 variable "allow_unauthenticated" {
-  description = "Grant run.invoker to allUsers (required for Calendar push + Chat; app authenticates every route)."
+  description = "Serve unauthenticated requests (invoker_iam_disabled; required for Calendar push + Chat; app authenticates every route)."
   type        = bool
   default     = true
 }

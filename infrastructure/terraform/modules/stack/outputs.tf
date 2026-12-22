@@ -62,3 +62,13 @@ output "service_env" {
   description = "Non-secret env vars set on the service (for review)."
   value       = local.service_env
 }
+
+output "transcription_bucket" {
+  description = "Private bucket for phone dial-in audio + Speech-to-Text results (null when disabled)."
+  value       = var.enable_phone_dialin ? google_storage_bucket.transcription[0].name : null
+}
+
+output "phone_agent_service_account" {
+  description = "RingCentral phone agent identity (null unless phone_provider = ringcentral)."
+  value       = try(module.phone_agent[0].service_account_email, null)
+}

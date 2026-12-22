@@ -9,6 +9,7 @@ from app.database.repositories.deliveries import (
 )
 from app.database.repositories.jobs import SqlAlchemyJobRepository
 from app.database.repositories.meetings import SqlAlchemyMeetingRepository
+from app.database.repositories.phone_sessions import SqlAlchemyPhoneSessionRepository
 from app.database.repositories.subscriptions import SqlAlchemySubscriptionRepository
 from app.database.repositories.summaries import SqlAlchemySummaryRepository
 from app.database.repositories.transcripts import (
@@ -22,6 +23,7 @@ __all__ = [
     "SqlAlchemyDeliveryRepository",
     "SqlAlchemyJobRepository",
     "SqlAlchemyMeetingRepository",
+    "SqlAlchemyPhoneSessionRepository",
     "SqlAlchemySubscriptionRepository",
     "SqlAlchemySummaryRepository",
     "SqlAlchemyTranscriptRepository",

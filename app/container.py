@@ -37,12 +37,15 @@ from app.domain.ports import (
     Redactor,
     RequestVerifier,
     SecretProvider,
+    SpeechTranscriber,
     SummaryDistributor,
     TaskDispatcher,
+    TelephonyClient,
     TranscriptService,
     UnitOfWorkFactory,
     WorkspaceEventsClient,
 )
+from app.integrations.telephony.factory import DisabledSpeech, DisabledTelephony
 from app.workers.dispatchers import CloudTasksDispatcher, InlineDispatcher
 from app.workers.runner import JobOutcome, JobRunner, make_worker_id
 
@@ -80,6 +83,9 @@ class Container:
     dispatcher: TaskDispatcher
     request_verifier: RequestVerifier
     organizer_notifier: OrganizerNotifier
+    # Phone dial-in transcription (safe default: disabled; MOCK uses in-memory fakes).
+    telephony: TelephonyClient = field(default_factory=DisabledTelephony)
+    speech: SpeechTranscriber = field(default_factory=DisabledSpeech)
     http: httpx.AsyncClient | None = None
     engine: Any | None = None  # sqlalchemy AsyncEngine (None with fake UoW factories)
     mock_workspace: Any | None = None  # A2 MockWorkspace in MOCK mode
@@ -211,6 +217,18 @@ def build_container(settings: Settings, **overrides: Any) -> Container:
                              "transcripts": "transcripts", "mock_workspace": "mock"},
                  _workspace)
 
+    # Phone dial-in (Twilio + Speech-to-Text)
+    def _telephony() -> Any:
+        from app.integrations.telephony.factory import build_telephony
+
+        return build_telephony(settings, secrets=sec["secrets"], clock=clock, http=http)
+
+    phone = _bundle(overrides, {"telephony": "telephony", "speech": "speech"}, _telephony)
+    if "transcripts" not in overrides:
+        from app.integrations.telephony.transcripts import PhoneAwareTranscriptService
+
+        ws["transcripts"] = PhoneAwareTranscriptService(ws["transcripts"], phone["speech"])
+
     # A4 — AI
     if "analyzer" in overrides:
         analyzer = overrides["analyzer"]
@@ -238,7 +256,7 @@ def build_container(settings: Settings, **overrides: Any) -> Container:
         "settings": settings, "clock": clock, "capabilities": caps,
         "uow_factory": uow_factory, "engine": engine, "http": http,
         "analyzer": analyzer, "dispatcher": dispatcher,
-        **sec, **ws, **notif,
+        **sec, **ws, **notif, **phone,
     }
     if "worker_id" in overrides:
         kwargs["worker_id"] = overrides["worker_id"]

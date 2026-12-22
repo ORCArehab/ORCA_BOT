@@ -27,6 +27,7 @@ from app.database.repositories import (
     SqlAlchemyDeliveryRepository,
     SqlAlchemyJobRepository,
     SqlAlchemyMeetingRepository,
+    SqlAlchemyPhoneSessionRepository,
     SqlAlchemySubscriptionRepository,
     SqlAlchemySummaryRepository,
     SqlAlchemyTranscriptRepository,
@@ -37,6 +38,7 @@ from app.domain.ports import (
     DeliveryRepository,
     JobRepository,
     MeetingRepository,
+    PhoneSessionRepository,
     SubscriptionRepository,
     SummaryRepository,
     TranscriptRepository,
@@ -66,6 +68,7 @@ class SqlAlchemyUnitOfWork:
     deliveries: DeliveryRepository
     subscriptions: SubscriptionRepository
     audit: AuditRepository
+    phone_sessions: PhoneSessionRepository
 
     def __init__(
         self,
@@ -106,6 +109,7 @@ class SqlAlchemyUnitOfWork:
         self.delivery_repo = SqlAlchemyDeliveryRepository(session, self.clock)
         self.subscription_repo = SqlAlchemySubscriptionRepository(session, self.clock)
         self.audit_repo = SqlAlchemyAuditRepository(session, self.clock)
+        self.phone_session_repo = SqlAlchemyPhoneSessionRepository(session, self.clock)
         self.meetings = self.meeting_repo
         self.jobs = self.job_repo
         self.transcripts = self.transcript_repo
@@ -113,6 +117,7 @@ class SqlAlchemyUnitOfWork:
         self.deliveries = self.delivery_repo
         self.subscriptions = self.subscription_repo
         self.audit = self.audit_repo
+        self.phone_sessions = self.phone_session_repo
         return self
 
     async def __aexit__(self, *exc: object) -> None:

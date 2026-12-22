@@ -13,6 +13,12 @@ from app.meetings.maintenance_handlers import (
     handle_retention_sweep,
 )
 from app.meetings.meet_handlers import handle_ensure_meet_subscription, handle_meet_event
+from app.meetings.phone_handlers import (
+    handle_check_transcription,
+    handle_phone_dial_in,
+    handle_transcribe_recording,
+    transcribe_failed,
+)
 from app.meetings.transcript_handlers import (
     analyze_failed,
     check_transcript_failed,
@@ -33,4 +39,7 @@ def default_registry() -> Mapping[JobType, JobHandler]:
         JobType.DISTRIBUTE_SUMMARY: JobHandler(handle_distribute_summary, distribute_failed),
         JobType.RENEW_SUBSCRIPTIONS: JobHandler(handle_renew_subscriptions),
         JobType.RETENTION_SWEEP: JobHandler(handle_retention_sweep),
+        JobType.PHONE_DIAL_IN: JobHandler(handle_phone_dial_in),
+        JobType.TRANSCRIBE_RECORDING: JobHandler(handle_transcribe_recording, transcribe_failed),
+        JobType.CHECK_TRANSCRIPTION: JobHandler(handle_check_transcription, transcribe_failed),
     }
